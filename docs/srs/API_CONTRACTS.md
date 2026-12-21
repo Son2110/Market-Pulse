@@ -4,7 +4,7 @@
 
 ## 1. Quy ước chung & Feature Flags mặc định
 
-- **Cache header:** Mọi API route đặt `Cache-Control: no-store`.
+- **Cache header:** Các endpoint API đã đăng ký đặt `Cache-Control: no-store`; fallback `404` cho `/api/*` hiện không đặt header.
 - **Feature flags mặc định (`apps/api/src/config.ts`):**
   - `OBSERVED_READS_ENABLED=false` (khi `false`, các route `/api/observed/*` không được đăng ký và trả `404`).
   - `GOLD_READS_ENABLED=false` (khi `false`, các route `/api/gold/quotes/*` trả `404`).
