@@ -81,7 +81,7 @@ Future event pages describe **associated market movement**, never causation.
 |---|---|
 | [Product requirements](docs/PRD.md) | Vietnamese scope, all FR-01–FR-18 statuses, acceptance boundaries and explicit omissions. |
 | [Market-data contract](docs/DATA_CONTRACT.md) | Versioned canonical schema, synthetic fixture semantics, units, provenance and offline checks. |
-| [Current roadmap](docs/ROADMAP.md) | Serial A1–A4 foundation, gated P1–P6 expansion and preserved three-week history. |
+| [Current roadmap](docs/ROADMAP.md) | Real-market-data core plan (26/10/2026 amendment), merged A1–A4 foundation, cancelled P5, post-core gold/news gates and preserved history. |
 | [System architecture](docs/SYSTEM_ARCHITECTURE.md) | Implemented baseline, modular-monolith decision, proposed boundaries, dependencies and rollback. |
 | [Provider research](docs/PROVIDER_RESEARCH.md) | MP-01 comparison and limited probe, owner’s Vnstock direction, unresolved live-source gate and MP-02 fixture decision. |
 | [Vnstock adapter](docs/VNSTOCK_ADAPTER.md) | Optional local KBS candle adapter, v2 contract, bounded runtime evidence and next ingestion boundary. |
