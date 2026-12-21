@@ -22,6 +22,8 @@ node_modules/
 **/node_modules/
 apps/*/dist/
 apps/*/coverage/
+packages/*/dist/
+packages/*/coverage/
 .npm-cache/
 
 # Browser test output (may contain temporary demo identity)

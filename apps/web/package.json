@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@marketpulse/contracts": "*",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

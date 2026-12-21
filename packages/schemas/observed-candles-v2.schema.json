@@ -40,7 +40,7 @@
         "source": {
           "type": "object", "additionalProperties": false,
           "required": ["provider", "connector", "connectorVersion", "dependencyVersion", "mode"],
-          "properties": {"provider": {"const": "KBS"}, "connector": {"const": "vnstock"}, "connectorVersion": {"const": "4.0.8"}, "dependencyVersion": {"const": "2.6.2"}, "mode": {"const": "observed"}}
+          "properties": {"provider": {"const": "KBS"}, "connector": {"const": "vnstock"}, "connectorVersion": {"type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)$(?![\\s\\S])", "maxLength": 32}, "dependencyVersion": {"type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)$(?![\\s\\S])", "maxLength": 32}, "mode": {"const": "observed"}}
         }
       }
     }

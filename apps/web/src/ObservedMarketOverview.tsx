@@ -17,10 +17,11 @@ export function OverviewSourceLinks({ selected }: { selected: "fixture" | "obser
 
 function IndexSource({ response }: { response: ObservedIndexHistory }) {
   const range = response.meta.returnedRange;
+  const latest = response.data.candles.at(-1);
   return <aside className="detail-card source-panel observed-index-source" aria-labelledby="observed-index-source-heading">
     <h2 id="observed-index-source-heading">Nguồn & phạm vi</h2>
     <dl>{[
-      ["Nguồn dữ liệu", "KBS qua Vnstock 4.0.8 / vnai 2.6.2"],
+      ["Nguồn dữ liệu", latest ? `KBS qua Vnstock ${latest.source.connectorVersion} / vnai ${latest.source.dependencyVersion}` : "KBS qua Vnstock"],
       ["Đơn vị", "Điểm chỉ số"], ["Tiền tệ", "Không áp dụng"], ["Cơ sở điều chỉnh", "Không áp dụng"], ["Khối lượng", "Không có dữ liệu"],
       ["Múi giờ tài sản", "Asia/Ho_Chi_Minh (UTC+7)"], ["Thời điểm quan sát từ nguồn", "Chưa xác định"], ["Độ mới", "Chưa xác định"],
       ["Độ đầy đủ", "Chưa xác định"], ["Lịch phiên", "Chưa xác minh"], ["Khoảng yêu cầu", `${date(response.meta.requestedRange.from)} – ${date(response.meta.requestedRange.to)}`], ["Phạm vi trả về", range ? `${date(range.from)} – ${date(range.to)}` : "Không có quan sát"],
