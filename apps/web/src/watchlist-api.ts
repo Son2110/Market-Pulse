@@ -94,7 +94,7 @@ export function fetchWatchlist(token: string, signal: AbortSignal, timeoutMs = 1
 export function mutateWatchlist(token: string, mutation: WatchlistMutation, signal: AbortSignal, timeoutMs = 10_000): Promise<Watchlist | null> { return request(token, mutation, signal, timeoutMs); }
 export function watchlistErrorMessage(error: unknown): string {
   const code = error instanceof WatchlistError ? error.code : "network";
-  return code === "input" ? "Tên cần 1–100 ký tự, không chứa ký tự điều khiển; mã phải thuộc danh mục demo."
+  return code === "input" ? "Tên cần 1–100 ký tự, không chứa ký tự điều khiển; mã phải thuộc danh mục cổ phiếu được hỗ trợ."
     : code === "session" ? "Phiên không còn hiệu lực. Vui lòng đăng nhập lại."
       : code === "timeout" ? "Yêu cầu quá thời gian chờ."
         : code === "invalid" ? "Phản hồi danh sách không hợp lệ."

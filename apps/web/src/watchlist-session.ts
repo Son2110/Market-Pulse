@@ -116,7 +116,7 @@ export class WatchlistSession {
     this.update({ search: { phase: "loading", query, response: null, message: "Đang tìm cổ phiếu…" } });
     try {
       const response = await this.services.search(query, controller.signal, fetch, 10_000, this.source);
-      if (this.current(generation) && this.searchController === controller && this.state.list) this.update({ search: { phase: "ready", query, response, message: response.data.length ? (this.source === "observed" ? `${response.data.length} kết quả trong danh mục đã lưu (FPT).` : `${response.data.length} kết quả trong danh mục demo.`) : (this.source === "observed" ? "Chưa tìm thấy tài sản đã lưu khớp truy vấn trong phạm vi FPT." : "Chưa tìm thấy kết quả. Thử mã hoặc tên khác.") } });
+      if (this.current(generation) && this.searchController === controller && this.state.list) this.update({ search: { phase: "ready", query, response, message: response.data.length ? (this.source === "observed" ? `${response.data.length} kết quả trong danh mục observed.` : `${response.data.length} kết quả trong danh mục demo.`) : (this.source === "observed" ? "Chưa tìm thấy cổ phiếu khớp truy vấn trong danh mục observed." : "Chưa tìm thấy kết quả. Thử mã hoặc tên khác.") } });
     } catch (error) {
       if (this.current(generation) && this.searchController === controller && this.state.list) this.update({ search: { phase: "error", query, response: null, message: errorMessage(error) } });
     } finally { this.controllers.delete(controller); }
@@ -128,7 +128,7 @@ export class WatchlistSession {
     this.rowControllers.get(symbol)?.abort();
     if (this.source === "observed" && !equityProfile(symbol, this.registry)) {
       this.rowControllers.delete(symbol);
-      this.update({ rows: { ...this.state.rows, [symbol]: { phase: "unsupported", response: null, observedResponse: null, message: "Mã ngoài phạm vi dữ liệu đã lưu (hiện chỉ hỗ trợ FPT). Không chuyển sang dữ liệu minh họa." } } });
+      this.update({ rows: { ...this.state.rows, [symbol]: { phase: "unsupported", response: null, observedResponse: null, message: "Mã ngoài phạm vi danh mục cổ phiếu observed trong registry. Không chuyển sang dữ liệu minh họa." } } });
       return;
     }
     const controller = this.controller(); this.rowControllers.set(symbol, controller);

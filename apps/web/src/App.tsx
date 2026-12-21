@@ -57,7 +57,7 @@ function CompanyReference({ company, response }: { company: SearchResult; respon
     <div className="reference-note">
       <p>{observed ? "Danh mục cổ phiếu observed · KBS" : "Dữ liệu minh họa — không phải dữ liệu thị trường"}</p>
       <p className="small">{observed ? "Nguồn danh mục" : "Nguồn demo"}: {response.meta.provider === "marketpulse-fixture" ? "MarketPulse VN (dữ liệu minh họa)" : response.meta.provider}. Độ mới chưa xác định; chưa có thời điểm quan sát thị trường.</p>
-      {observed && <p className="small">{company.hasData === false ? "Mã và đơn vị lấy từ hồ sơ chuẩn trong registry qua canonicalObservedEquityAsset(profile) vì tài sản chưa được thu thập." : "Mã và đơn vị đọc từ tài sản đã lưu."} Tên doanh nghiệp, bí danh và liên kết là tham chiếu do dự án tuyển chọn, không phải thông tin doanh nghiệp do KBS cung cấp. Chưa có thời điểm thu thập riêng cho tài sản; kết quả không xác nhận có giá hoặc lịch sử trong khoảng ngày nào.</p>}
+      {observed && <p className="small">{company.hasData === false ? "Mã và đơn vị lấy từ hồ sơ chuẩn trong danh mục registry vì tài sản chưa được thu thập." : "Mã và đơn vị đọc từ tài sản đã lưu."} Tên doanh nghiệp, bí danh và liên kết là tham chiếu do dự án tuyển chọn, không phải thông tin doanh nghiệp do KBS cung cấp. Chưa có thời điểm thu thập riêng cho tài sản; kết quả không xác nhận có giá hoặc lịch sử trong khoảng ngày nào.</p>}
       <p className="small">Thông tin tham khảo không xác nhận tình trạng đăng ký hiện tại của doanh nghiệp.</p>
     </div>
   </aside>;
@@ -135,10 +135,10 @@ function SearchPage() {
         </nav>
         <form onSubmit={submit} className="search-form" noValidate>
           <label htmlFor="stock-query">Mã cổ phiếu hoặc tên doanh nghiệp</label>
-          <div className="search-controls"><div className="input-wrap"><SearchIcon /><input ref={input} id="stock-query" name="q" type="search" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={observed ? "Ví dụ: FPT, Công ty Cổ phần FPT" : "Ví dụ: FPT, Vietcombank, Hòa Phát"} aria-describedby="query-help search-status" aria-invalid={state.status === "error" && !state.retry} autoComplete="off" /></div><button className="primary-button" type="submit"><SearchIcon />Tìm kiếm</button></div>
+          <div className="search-controls"><div className="input-wrap"><SearchIcon /><input ref={input} id="stock-query" name="q" type="search" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ví dụ: FPT, Vietcombank, Hòa Phát" aria-describedby="query-help search-status" aria-invalid={state.status === "error" && !state.retry} autoComplete="off" /></div><button className="primary-button" type="submit"><SearchIcon />Tìm kiếm</button></div>
           <p id="query-help" className="small muted">Tìm theo mã hoặc tên, có dấu hoặc không dấu. Tối đa 100 ký tự.</p>
         </form>
-        <div className="examples"><span>Thử tìm</span>{(observed ? ["FPT", "Công ty Cổ phần FPT"] : ["FPT", "Vietcombank", "Hòa Phát"]).map((query) => <button key={query} type="button" onClick={() => { setDraft(query); void search(query); }}>{query}</button>)}</div>
+        <div className="examples"><span>Thử tìm</span>{["FPT", "Vietcombank", "Hòa Phát"].map((query) => <button key={query} type="button" onClick={() => { setDraft(query); void search(query); }}>{query}</button>)}</div>
       </section>
 
       <div className="workspace">
