@@ -235,13 +235,13 @@ test("observed mode searches stored observed catalog, loads FPT latest window an
     assert.equal(env.manager.state.rows.HPG.phase, "unsupported");
     assert.equal(env.manager.state.rows.HPG.response, null);
     assert.equal(env.manager.state.rows.HPG.observedResponse, null);
-    assert.match(env.manager.state.rows.HPG.message, /chỉ hỗ trợ FPT/u);
+    assert.match(env.manager.state.rows.HPG.message, /ngoài phạm vi danh mục cổ phiếu observed/u);
     await env.manager.search("FPT");
     assert.deepEqual(searchSources, ["observed"]);
-    assert.match(env.manager.state.search.message, /1 kết quả trong danh mục đã lưu \(FPT\)/u);
+    assert.match(env.manager.state.search.message, /1 kết quả trong danh mục observed/u);
     await env.manager.search("VCB");
     assert.deepEqual(searchSources, ["observed", "observed"]);
-    assert.match(env.manager.state.search.message, /Chưa tìm thấy tài sản đã lưu khớp truy vấn trong phạm vi FPT/u);
+    assert.match(env.manager.state.search.message, /Chưa tìm thấy cổ phiếu khớp truy vấn trong danh mục observed/u);
   } finally { env.stop(); }
 });
 test("observed FPT row handles latest-window error, retry, no_data window, empty history and late callback cancellation", async () => {

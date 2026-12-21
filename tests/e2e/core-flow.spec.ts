@@ -329,7 +329,7 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
   await expect(page.getByRole("table", { name: "Cổ phiếu theo dõi và giá đóng cửa từ fixture", exact: true }).getByRole("row", { name: /^HPG/ })).toBeVisible();
 
   page.on("request", request => { if (/^\/api\/assets\//.test(new URL(request.url()).pathname)) fixtureCalls++; });
-  const observedTab = page.getByRole("navigation", { name: "Nguồn dữ liệu theo dõi", exact: true }).getByRole("link", { name: "Dữ liệu đã lưu · KBS · FPT", exact: true });
+  const observedTab = page.getByRole("navigation", { name: "Nguồn dữ liệu theo dõi", exact: true }).getByRole("link", { name: "Dữ liệu đã lưu · KBS", exact: true });
   await expect(observedTab).toHaveAttribute("href", "/watchlists?source=observed");
   await observedTab.click();
   await expect(page).toHaveURL(/\/watchlists\?source=observed$/);
@@ -340,10 +340,10 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
   await expect(hpgRow).toContainText("HOSE · Chưa thu thập dữ liệu");
   await page.getByLabel("Mã hoặc tên doanh nghiệp", { exact: true }).fill("VCB");
   await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
-  await expect(page.getByText("Chưa tìm thấy tài sản đã lưu khớp truy vấn trong phạm vi FPT.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Chưa tìm thấy cổ phiếu khớp truy vấn trong danh mục observed.", { exact: true })).toBeVisible();
   await page.getByLabel("Mã hoặc tên doanh nghiệp", { exact: true }).fill("FPT");
   await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
-  await expect(page.getByText("1 kết quả trong danh mục đã lưu (FPT).", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 kết quả trong danh mục observed.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Thêm FPT", exact: true }).click();
   const fptRow = table.getByRole("row", { name: /^FPT/ });
   await expect(fptRow.getByRole("button", { name: "Tải lại giá FPT", exact: true })).toBeVisible();
@@ -544,7 +544,8 @@ test("real stored observed search → detail/chart/collection-status/revision �
     await expect(page.getByRole("button", { name: /^Xem thông tin VCB/ })).toContainText("Chưa thu thập dữ liệu");
     const vcbPanel = page.getByRole("complementary", { name: "Ngân hàng TMCP Ngoại thương Việt Nam", exact: true });
     await expect(vcbPanel).toContainText("Chưa thu thập dữ liệu");
-    await expect(vcbPanel).toContainText("canonicalObservedEquityAsset(profile)");
+    await expect(vcbPanel).toContainText("Mã và đơn vị lấy từ hồ sơ chuẩn trong danh mục registry vì tài sản chưa được thu thập.");
+    await expect(vcbPanel).not.toContainText("canonicalObservedEquityAsset");
 
     await searchInput.fill("FPT");
     const observedSearchResponse = page.waitForResponse(res => new URL(res.url()).pathname === "/api/observed/assets/search" && res.status() === 200);
@@ -647,7 +648,7 @@ test("real stored observed search → detail/chart/collection-status/revision �
     await expect(page.getByRole("heading", { name: listName, exact: true })).toBeVisible();
     await page.getByLabel("Mã hoặc tên doanh nghiệp", { exact: true }).fill("FPT");
     await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
-    await expect(page.getByText("1 kết quả trong danh mục đã lưu (FPT).", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 kết quả trong danh mục observed.", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Thêm FPT", exact: true }).click();
     const wlTable = page.getByRole("table", { name: "Cổ phiếu theo dõi và giá đóng cửa từ dữ liệu đã lưu", exact: true });
     const fptWlRow = wlTable.getByRole("row", { name: /^FPT/ });

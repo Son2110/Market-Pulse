@@ -35,7 +35,7 @@ export function detailMode(search: string, symbol: string | null, registry: Symb
   const source = parameters.get("source");
   if (source === null || source === "fixture") return parameters.has("from") || parameters.has("to") || parameters.has("window") ? invalid : { kind: "fixture" };
   if (source !== "observed") return invalid;
-  if (!symbol || !equityProfile(symbol, registry)) return { kind: "invalid", message: "Trang dữ liệu đã lưu hiện chỉ hỗ trợ cổ phiếu FPT." };
+  if (!symbol || !equityProfile(symbol, registry)) return { kind: "invalid", message: "Mã cổ phiếu chưa nằm trong danh mục dữ liệu đã lưu được hỗ trợ." };
   if ([...parameters.keys()].some(key => !["source", "from", "to", "window", "search", "searchSource"].includes(key))) return invalid;
   if (parameters.has("window")) return parameters.get("window") === "latest" && !parameters.has("from") && !parameters.has("to") ? { kind: "latest" } : invalid;
   const range = { from: parameters.get("from") ?? "", to: parameters.get("to") ?? "" };
