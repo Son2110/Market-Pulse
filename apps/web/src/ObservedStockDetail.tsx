@@ -58,10 +58,11 @@ function ObservedTable({ candles }: { candles: ObservedCandle[] }) {
 
 function ObservedSource({ response }: { response: ObservedHistory }) {
   const range = response.meta.returnedRange;
+  const latest = response.data.candles.at(-1);
   return <aside className="detail-card source-panel" aria-labelledby="observed-source-heading">
     <h2 id="observed-source-heading">Nguồn & thông tin dữ liệu</h2>
     <dl>
-      <div><dt>Nguồn</dt><dd>KBS · dữ liệu đã lưu<br /><span className="small">vnstock 4.0.8 · vnai 2.6.2</span></dd></div>
+      <div><dt>Nguồn</dt><dd>KBS · dữ liệu đã lưu<br /><span className="small">{latest ? `vnstock ${latest.source.connectorVersion} · vnai ${latest.source.dependencyVersion}` : "vnstock"}</span></dd></div>
       <div><dt>Thời điểm quan sát từ nguồn</dt><dd>Chưa xác định</dd></div>
       <div><dt>Độ mới</dt><dd>Chưa xác định</dd></div>
       <div><dt>Tiền tệ / đơn vị giá</dt><dd>VND</dd></div>

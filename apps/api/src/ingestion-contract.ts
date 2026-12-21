@@ -1,3 +1,4 @@
+import { isValidCalendarDate } from "@marketpulse/contracts/validation";
 import { readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { Decimal } from "decimal.js";
@@ -29,7 +30,7 @@ export const isFixturePayload = (payload: Payload): payload is FixturePayload =>
 function fail(): never { throw new ContractError(); }
 
 function validDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith("0000-") && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+  return isValidCalendarDate(value);
 }
 function validTime(value: string): boolean {
   const parts = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-](\d{2}):(\d{2}))$/.exec(value);
