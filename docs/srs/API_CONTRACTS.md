@@ -38,7 +38,7 @@
 
 | Method | Path | Auth | Mô tả |
 |---|---|---|---|
-| `GET` | `/api/watchlists` | Bearer token | Lấy danh sách theo dõi duy nhất của user (`{ data: [] }` hoặc `[watchlist]`). |
+| `GET` | `/api/watchlists` | Bearer token | Lấy danh sách theo dõi duy nhất của user (`{ data: [] }` hoặc `{ data: [watchlist] }`). |
 | `POST` | `/api/watchlists` | Bearer token | Tạo 1 danh sách (`{ name }`, `201`); trả `409` nếu đã tồn tại. |
 | `PATCH` | `/api/watchlists/:id` | Bearer token | Đổi tên danh sách thuộc sở hữu user. |
 | `DELETE` | `/api/watchlists/:id` | Bearer token | Xóa danh sách (`204`). |
