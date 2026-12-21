@@ -6,7 +6,7 @@
 
 <p align="center"><strong>Event-driven market intelligence for Vietnam</strong></p>
 
-**Project status · 18/10/2026:** the reproducible local fixture core has passed GATE-5. P1.2 synthetic gold contract, P1.3A ingestion/storage and P1.4 stored read API are merged; [PR #35](https://github.com/Son2110/Market-Pulse/pull/35) is the current baseline, with successful [Application CI](https://github.com/Son2110/Market-Pulse/actions/runs/39060311421) and [Documentation CI](https://github.com/Son2110/Market-Pulse/actions/runs/39060311438). Gold reads are API-only and off by default; there is no gold UI or real gold collector. Stock search, detail/daily chart, VN-Index, local accounts and one private watchlist run with Compose and committed MP-14 browser tests. MP-11/12 provide optional stored KBS views and bounded collection-status evidence. Default reads remain synthetic, observed reads are off, and a fresh clone has no stored observed/gold data. Source freshness/completeness, upstream rights, equity adjustment and broader coverage remain unverified. [Gate 5 evidence](docs/GATE_5_REVIEW.md) preserves its dated acceptance record.
+**Project status · 12/11/2026 (scope amendment 26/10/2026):** the reproducible local fixture core has passed [Gate 5](docs/GATE_5_REVIEW.md). The A1–A4 foundation (dependency health & Redis/MongoDB recovery, [PR #39](https://github.com/Son2110/Market-Pulse/pull/39)), local EOD foundation and a bounded diagnostic sample for FPT/VNINDEX are merged. Under the [26/10/2026 scope amendment](docs/PRD.md), the project prioritizes real market data depth and **cancels the entire AI/ML price-forecast / P5 scope** (no probability forecasts, training, backtests, or shadow forecasts); optional nonforecast AI classification/summary is deferred and is not a core prerequisite. All four core web pages (search, stock detail/chart, VN-Index overview, and private watchlist) support opt-in `source=observed` backed by the 34-symbol registry (33 equities plus `VNINDEX`, search with `hasData`), while default reads remain synthetic fixture and `OBSERVED_READS_ENABLED` / `GOLD_READS_ENABLED` default to `false`. P1.2–P1.4 gold contract/storage/read API remain synthetic API-only (no gold UI or live gold collector), and P2.1 news research is closed as `RESEARCHED_WITH_BLOCKERS` (P2.2 unopened). End-to-end real-market-data acceptance, live daily activation, source freshness/completeness, equity adjustment, and upstream purpose-specific rights remain open gates; a fresh clone has no stored observed/gold data.
 
 MarketPulse VN is designed to bring Vietnamese equities, market indices, gold, foreign exchange, macro data, financial news and public events into one research experience. The central idea is to show market movement alongside relevant events while making data source and freshness visible. A nearby event is context, not proof of cause.
 
@@ -20,12 +20,12 @@ The reproducible demo uses ten synthetic equities plus VN-Index, with three dail
 
 | Stage | Scope |
 |---|---|
-| Local core · P0 | Reproducible fixture authentication, stock search/detail/daily chart, VN-Index and one private watchlist; provenance/as-of/freshness labels, replay/ownership checks and committed browser CI. |
-| Current · P1 + foundation | Gold audit/design and synthetic contract/storage/read API exist. Real-source collection, public redisplay and training remain gated. A1–A4 document and incrementally strengthen the existing ingestion foundation before news ingestion or automated collectors. |
-| Planned · P2–P4 | Vietnamese news, evidence-linked AI analysis, then a gold dashboard and sourced events. These features are not implemented. |
-| Planned · P5–P6 | Separately validated domestic-gold probability research, then a reproducible local v2; forecasts enter the app only after their research gate. Production/pilot has a separate gate. |
+| Local core & opt-in observed | Reproducible fixture auth, search/detail/chart, VN-Index, and private watchlist; A1–A4 foundation ([PR #39](https://github.com/Son2110/Market-Pulse/pull/39)), local EOD foundation + bounded FPT/VNINDEX diagnostic sample, and opt-in `source=observed` across all four core web pages backed by the 34-symbol registry (33 equities + `VNINDEX`, search with `hasData`). `OBSERVED_READS_ENABLED` and `GOLD_READS_ENABLED` default to `false`. |
+| Gold & news status | P1.2–P1.4 gold contract/storage/read API remain synthetic API-only (no gold UI or live gold collector). P2.1 news research is closed as `RESEARCHED_WITH_BLOCKERS` and P2.2 remains unopened. |
+| Post-core & deferred | Real-source Vietnamese news and real SJC / 9999 ring gold remain post-core with separate source/rights gates. Optional nonforecast AI classification/summary is deferred and is not a core prerequisite. |
+| Cancelled · P5 | The entire AI/ML price-forecast / P5 scope (probability forecasts, training, backtests, and shadow forecasts) is cancelled per the 26/10/2026 scope amendment. |
 
-No live/intraday coverage is promised. The current app makes no forecasts. The expanded roadmap permits gated probability research for domestic gold, not LLM price predictions or trading advice. The project provides no investment advice, buy/sell recommendations or real-money trading. See the [current PRD](docs/PRD.md) and [expanded roadmap](docs/ROADMAP.md).
+No live/intraday coverage is promised, and end-to-end real-market-data acceptance, live daily activation, and upstream purpose-specific rights remain open gates. The app makes no price or probability forecasts and provides no investment advice, buy/sell recommendations, or real-money trading. See the [current PRD](docs/PRD.md) and [current roadmap](docs/ROADMAP.md).
 
 ## Run the local demo
 
@@ -68,10 +68,10 @@ flowchart LR
 Ingestion retains normalized deliveries separately from family records in ordinary
 MongoDB collections, with durable acceptance, idempotent replay and worker
 reconciliation. There is no implemented market cache or time-series projection.
-The A4 v1.1 candidate separates strict `/health/ready` from fixture read routing
-`/health/read-ready`. API startup can tolerate Redis loss after Mongo/index/fixture
-initialization; [candidate checks and limits](docs/A4_IMPLEMENTATION_REPORT.md)
-remain subject to review and merge. Market values retain provider,
+The merged A1–A4 foundation ([PR #39](https://github.com/Son2110/Market-Pulse/pull/39)) separates strict `/health/ready` from fixture read routing
+`/health/read-ready` and lets API startup tolerate Redis loss after Mongo/index/fixture
+initialization; see [the A4 implementation report](docs/A4_IMPLEMENTATION_REPORT.md) for
+verification checks and limits. Market values retain provider,
 currency/units, timezone, as-of and freshness; missing observations remain missing.
 Future event pages describe **associated market movement**, never causation.
 
@@ -97,7 +97,7 @@ The brief is the product context; the PRD and roadmap define the smaller demo bo
 
 ## Data research
 
-- [Vnstock](https://vnstocks.com/docs/vnstock) is the connector/integration direction selected on 2026-09-26. The optional KBS adapter, isolated revision/replay storage and opt-in FPT/VNINDEX views have bounded local evidence. FPT also has a collection-status card; receipt success does not prove freshness. Broader coverage, source as-of, freshness, equity adjustment and upstream public data-use rights remain unverified.
+- [Vnstock](https://vnstocks.com/docs/vnstock) is the connector/integration direction selected on 2026-09-26. The optional KBS adapter, local EOD foundation, isolated revision/replay storage, bounded FPT/VNINDEX diagnostic sample, and opt-in `source=observed` views across all four core web pages (backed by the 34-symbol registry: 33 equities plus `VNINDEX`, search with `hasData`) have bounded local/synthetic verification. Observed equity detail also shows a collection-status card; receipt success does not prove freshness. End-to-end real-market-data acceptance, live daily activation, broader collected coverage, source as-of, freshness, equity adjustment, and upstream purpose-specific rights remain open gates.
 - [SSI FastConnect](https://developers.ssi.com.vn/docs/getting-started/overview) is historical MP-01 comparison evidence and a rejected project alternative: the owner considers its registration impractical for this project. It is not a current integration option or a universal technical/legal conclusion.
 - [GDELT DOC API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) is a candidate for later news research; the project does not promise a particular archive or Vietnam coverage.
 - MongoDB’s [time-series limitations](https://www.mongodb.com/docs/manual/core/timeseries/timeseries-limitations/) inform the replay and uniqueness design.

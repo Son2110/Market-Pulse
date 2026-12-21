@@ -100,8 +100,8 @@ export default function Account({ source = "fixture" }: { source?: SearchSource 
         <p className="intro">Đăng nhập hoặc tạo tài khoản để sử dụng danh sách theo dõi.</p>
         <div className="account-context-panel">
           <div><span className="account-context-icon" aria-hidden="true">▤</span><div><h2>Phiên tài khoản</h2><p>Tài khoản được lưu trên máy chủ của bản demo. Phiên có hạn và có thể đăng xuất để vô hiệu hóa trên máy chủ.</p></div></div>
-          <div><span className="account-context-icon" aria-hidden="true">◇</span><div><h2>Tính năng thử nghiệm</h2><p>Tạo một danh sách theo dõi riêng, thêm hoặc bỏ cổ phiếu và xem giá đóng cửa từ dữ liệu minh họa.</p></div></div>
-          <p className="account-scope-note">Tài khoản dùng cho bản demo cục bộ; dữ liệu thị trường là minh họa.</p>
+          <div><span className="account-context-icon" aria-hidden="true">◇</span><div><h2>Tính năng thử nghiệm</h2><p>{observed ? "Tạo một danh sách theo dõi riêng, thêm hoặc bỏ cổ phiếu và xem giá đóng cửa từ dữ liệu đã lưu KBS." : "Tạo một danh sách theo dõi riêng, thêm hoặc bỏ cổ phiếu và xem giá đóng cửa từ dữ liệu minh họa."}</p></div></div>
+          <p className="account-scope-note">{observed ? "Tài khoản dùng cho bản chạy cục bộ; chế độ hiện tại đọc dữ liệu đã lưu KBS (không phải giá realtime)." : "Tài khoản dùng cho bản demo cục bộ; dữ liệu thị trường là minh họa."}</p>
         </div>
         <a className="account-back" href={searchHref}>← Tiếp tục tra cứu cổ phiếu</a>
       </section>
