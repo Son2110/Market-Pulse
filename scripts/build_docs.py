@@ -15,6 +15,12 @@ OUTPUT = ROOT / "_site"
 DOCUMENTS = (
     "README.md",
     "MarketPulse_VN_Project_Documentation.md",
+    "docs/srs/INDEX.md",
+    "docs/srs/PRD.md",
+    "docs/srs/ARCHITECTURE.md",
+    "docs/srs/DATABASE.md",
+    "docs/srs/API_CONTRACTS.md",
+    "docs/srs/ROADMAP.md",
     "docs/PRD.md",
     "docs/DATA_CONTRACT.md",
     "docs/SYSTEM_ARCHITECTURE.md",
@@ -36,12 +42,18 @@ DOCUMENTS = (
     "docs/GATE_5_REVIEW.md",
     "docs/GOLD_SOURCE_AUDIT.md",
     "docs/GOLD_DATA_DESIGN_P1.md",
+    "docs/P2_NEWS_RESEARCH_HANDOFF.md",
     "docs/VNSTOCK_ADAPTER.md",
+    "docs/REAL_DATA_CORE_AUDIT.md",
+    "docs/A4_IMPLEMENTATION_REPORT.md",
+    "docs/MarketPulse_A4_Architecture_Requirements.md",
 )
 ASSETS = (
     "docs/assets/marketpulse-banner.svg",
     "packages/schemas/market-data-v1.schema.json",
     "packages/schemas/observed-candles-v2.schema.json",
+    "packages/schemas/symbol-registry-v1.json",
+    "packages/schemas/gold-quotes-v1.schema.json",
     "fixtures/market/mp-02-synthetic.json",
 )
 PORTAL = ROOT / "docs/assets/portal.html"

@@ -1,5 +1,8 @@
 # Lộ trình MarketPulse VN — cập nhật 26/10/2026
 
+> **Active Source of Truth:** Lộ trình 4 pha hiện hành đã được hợp nhất tại [docs/srs/ROADMAP.md](srs/ROADMAP.md).
+> Nội dung bên dưới được giữ nguyên làm hồ sơ lịch sử theo ngày.
+
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:795cd2e9c68ebebe504a2fb5fee643308918c234f6446d60cb40a295887fe505 -->
