@@ -1,5 +1,8 @@
 # Yêu cầu sản phẩm — scope hiện hành và baseline lịch sử
 
+> **Active Source of Truth:** Tài liệu hiện hành và bảng trạng thái FR-01–FR-18 mới nhất đã được hợp nhất tại [docs/srs/PRD.md](srs/PRD.md).
+> Nội dung bên dưới được giữ nguyên làm hồ sơ lịch sử theo ngày.
+
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:1abc7fd030e9e518eacb83ae9328f5550092244825f3b49e33332c6c9053f31e -->

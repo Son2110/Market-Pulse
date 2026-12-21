@@ -79,6 +79,9 @@ Future event pages describe **associated market movement**, never causation.
 
 | Document | What it covers |
 |---|---|
+| [Active SRS index](docs/srs/INDEX.md) | Active Source of Truth navigation across SRS, operational guides, and historical archives. |
+| [Database specification](docs/srs/DATABASE.md) | All 13 MongoDB 8.0 collections, `_id`/indexes/validators, Redis role, and Phase 2 data decisions. |
+| [API contracts](docs/srs/API_CONTRACTS.md) | Canonical endpoint reference, feature flags, cache headers, and error codes. |
 | [Product requirements](docs/PRD.md) | Vietnamese scope, all FR-01–FR-18 statuses, acceptance boundaries and explicit omissions. |
 | [Market-data contract](docs/DATA_CONTRACT.md) | Versioned canonical schema, synthetic fixture semantics, units, provenance and offline checks. |
 | [Current roadmap](docs/ROADMAP.md) | Real-market-data core plan (26/10/2026 amendment), merged A1–A4 foundation, cancelled P5, post-core gold/news gates and preserved history. |

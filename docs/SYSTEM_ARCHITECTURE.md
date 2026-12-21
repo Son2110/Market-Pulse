@@ -1,5 +1,8 @@
 # System architecture — MarketPulse VN
 
+> **Active Source of Truth:** Kiến trúc hệ thống hiện hành đã được hợp nhất tại [docs/srs/ARCHITECTURE.md](srs/ARCHITECTURE.md).
+> Nội dung bên dưới được giữ nguyên làm hồ sơ lịch sử theo ngày.
+
 ## Current scope amendment · 26/10/2026
 
 Keep the **modular monolith and merged A1–A4 foundation**. The documentation baseline is PR #40 at `ce7c181`; this scope update makes no new runtime or CI claim. Prior dated baseline/review records below remain historical evidence. Cancel the entire AI/ML price-forecast/P5 scope, including probability output, training, forecast backtests, holdout/calibration, shadow evaluation and model serving. Optional nonforecast classification/summary is deferred and is not a dependency of the core, news or gold product.
