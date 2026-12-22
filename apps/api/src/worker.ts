@@ -1,8 +1,7 @@
 import { createServer } from "node:http";
 import { readConfig } from "./config.js";
 import { createWorkerHealthHandler, withinTimeout } from "./dependency-lifecycle.js";
-import { IngestionStore } from "./ingestion-store.js";
-import { startIngestionWorker } from "./ingestion-worker.js";
+import { IngestionStore, startIngestionWorker } from "./modules/ingestion/index.js";
 import { connectWithRetry, createStores } from "./stores.js";
 
 const config = readConfig();
