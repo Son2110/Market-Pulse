@@ -1,20 +1,23 @@
 import { createServer } from "node:http";
-import { createAuthApi } from "./auth.js";
+import { createApp } from "./app/create-app.js";
 import { readConfig } from "./config.js";
-import { createDailyHistoryRouter } from "./daily-history.js";
 import { evaluateFixtureReadiness, withinTimeout } from "./dependency-lifecycle.js";
+import { createAuthApi } from "./modules/auth/index.js";
+import { createGoldReadRouter, GoldReadService } from "./modules/gold/index.js";
+import { createIngestionApi, createIngestionQueue, DeliveryQueue, IngestionStore } from "./modules/ingestion/index.js";
+import {
+  createDailyHistoryRouter,
+  createFixtureMarketDataProvider,
+  createObservedHistoryRouter,
+  createObservedSearchRouter,
+  createStockSearchRouter,
+  ObservedHistoryService,
+  ObservedSearchService,
+  StockSearchService,
+} from "./modules/market/index.js";
+import { createWatchlistApi } from "./modules/watchlists/index.js";
 import { capabilitySnapshot } from "./platform/health/capability-state.js";
-import { createFixtureMarketDataProvider } from "./fixture-market-data-provider.js";
-import { createGoldReadRouter, GoldReadService } from "./gold-read.js";
-import { createApp } from "./health.js";
-import { createIngestionApi } from "./ingestion-api.js";
-import { createIngestionQueue, DeliveryQueue } from "./ingestion-queue.js";
-import { IngestionStore } from "./ingestion-store.js";
-import { createObservedHistoryRouter, ObservedHistoryService } from "./observed-history.js";
-import { createObservedSearchRouter, ObservedSearchService } from "./observed-search.js";
-import { createStockSearchRouter, StockSearchService } from "./stock-search.js";
 import { connectWithRetry, createStores } from "./stores.js";
-import { createWatchlistApi } from "./watchlists.js";
 
 const config = readConfig();
 const stores = createStores(config);

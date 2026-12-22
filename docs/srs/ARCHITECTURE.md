@@ -23,10 +23,10 @@ flowchart LR
 
 ## 2. Layout hiện tại vs Mục tiêu Phase 1–4
 
-| Thành phần | Hiện tại | Mục tiêu Phase 1–4 |
+| Thành phần | Hiện tại | Mục tiêu Phase 3–4 |
 |---|---|---|
-| Shared contracts | Schema JSON tại `packages/schemas/` + validator lặp lại ở `apps/api`, `apps/web`, `services/collector` | `packages/contracts` dùng chung JSON Schema + Ajv (0 dependency mới) cho API/Web |
-| API modules | Flat files trong `apps/api/src/` (`auth.ts`, `watchlists.ts`, `observed-*.ts`, ...) | Tổ chức theo domain module dưới `apps/api/src/modules/` (giữ nguyên route & behavior) |
+| Shared contracts | Workspace `@marketpulse/contracts` (`packages/contracts/`) + schema JSON Draft 2020-12 tại `packages/schemas/` | Giữ single-source-of-truth khi mở rộng thêm volume/change/analytics |
+| API composition & modules | `apps/api/src/app/` (`create-app.ts`, `health-router.ts`), `apps/api/src/platform/mongodb/schema.ts` và domain barrels tại `apps/api/src/modules/{auth,watchlists,market,gold,ingestion}/` | Tiếp tục di chuyển các file nguồn nội bộ vào từng module khi mở rộng tính năng |
 | Web routing | `window.location` + điều hướng thủ công trong `App.tsx` | `react-router` chuẩn hóa route `/`, `/stocks/:symbol`, `/market`, `/watchlists`, `/account` |
 | Docker builds | Single-stage Dockerfiles | Multi-stage Dockerfiles tối ưu kích thước image cho `api` và `web` |
 

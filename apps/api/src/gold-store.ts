@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { MongoServerError, type Collection, type Db, type Document } from "mongodb";
 import { digest, type Json } from "./platform/contracts/json.js";
+import { toMongoJsonSchema } from "./platform/mongodb/schema.js";
 import { goldAsset, type GoldDataset, type GoldObservation, type GoldPayload } from "./gold-contract.js";
 import { IdentityConflict, type Delivery } from "./ingestion-store.js";
 
@@ -13,29 +14,12 @@ export interface GoldProjection extends Document {
 const duplicate = (error: unknown) => error instanceof MongoServerError && error.code === 11000;
 const schema = JSON.parse(readFileSync(new URL("../../../packages/schemas/gold-quotes-v1.schema.json", import.meta.url), "utf8")) as Document;
 
-// Resolve every nested reference; Mongo's JSON Schema dialect has no if/then/else.
-function mongoSchema(input: Document): Document {
-  if (input.$ref) return mongoSchema(schema.$defs[(input.$ref as string).split("/").at(-1)!] as Document);
-  const output: Document = {};
-  for (const [key, value] of Object.entries(input)) {
-    if (key === "type") output.bsonType = value;
-    else if (key === "const") output.enum = [value];
-    else if (key === "properties") output.properties = Object.fromEntries(Object.entries(value as Document).map(([name, property]) => [name, mongoSchema(property as Document)]));
-    else if (key === "allOf") output.allOf = (value as Document[]).map(clause => clause.if ? { anyOf: [
-      { allOf: [mongoSchema(clause.if), mongoSchema(clause.then)] },
-      { allOf: [{ not: mongoSchema(clause.if) }, mongoSchema(clause.else)] },
-    ] } : mongoSchema(clause));
-    else if (["anyOf", "oneOf"].includes(key)) output[key] = (value as Document[]).map(mongoSchema);
-    else if (key === "items") output.items = mongoSchema(value as Document);
-    else output[key] = value;
-  }
-  return output;
-}
-const hash = mongoSchema(schema.$defs.hash);
+const defs = schema.$defs as Document;
+const hash = toMongoJsonSchema(defs.hash, defs);
 const deliveryId = { bsonType: "string", pattern: "^[a-zA-Z0-9_-]{1,100}$" };
-const timestamp = mongoSchema(schema.$defs.timestamp);
-const record = mongoSchema(schema.$defs.observation);
-const dataset = mongoSchema(schema.properties.dataset);
+const timestamp = toMongoJsonSchema(defs.timestamp, defs);
+const record = toMongoJsonSchema(defs.observation, defs);
+const dataset = toMongoJsonSchema(schema.properties.dataset, defs);
 const documentSchema = (properties: Document): Document => ({ bsonType: "object", additionalProperties: false, required: Object.keys(properties), properties });
 const common = { record, dataset, schemaVersion: { enum: ["1.0.0"] } };
 const projection = { ...common, assetId: hash, snapshotId: hash, contentDigest: hash, deliveryId, sourceVerified: { bsonType: "bool" }, sourceOrder: { anyOf: [timestamp, { enum: [""] }] }, collectedOrder: timestamp };
