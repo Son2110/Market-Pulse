@@ -223,8 +223,9 @@ export async function fetchObservedLatestBatch(
   }
 }
 
-export function observedChart(candles: ObservedCandle[], width = 720) {
-  const empty = { points: [] as { candle: ObservedCandle; x: number; y: number }[], segments: [] as { candle: ObservedCandle; x: number; y: number }[][], reliable: true, hasGaps: false };
+/** Builds approximate chart geometry for any rows with a trading date and an exact decimal-string close. */
+export function observedChart<T extends { tradingDate: string; close: string }>(candles: T[], width = 720) {
+  const empty = { points: [] as { candle: T; x: number; y: number }[], segments: [] as { candle: T; x: number; y: number }[][], reliable: true, hasGaps: false };
   if (!candles.length) return empty;
   // Floating point is used only for approximate geometry; all displayed prices stay strings.
   const prices = candles.map(row => Number(row.close));

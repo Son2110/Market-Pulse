@@ -35,3 +35,10 @@
   .overview-source-links { width: 100%; }
   .overview-source-links a { flex: 1; text-align: center; padding: 10px 8px; }
 }
+
+.hot-basket { margin: 24px 0; }
+.hot-basket-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.hot-basket-filter button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: white; }
+.hot-basket-table { min-width: 760px; font-variant-numeric: tabular-nums; }
+.hot-basket-table thead th { white-space: normal; max-width: 200px; }
+.hot-basket .state-panel .secondary-button { display: block; margin: 16px auto 0; }

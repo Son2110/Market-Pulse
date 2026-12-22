@@ -122,7 +122,7 @@ export function closingSummary(candles: DailyCandle[]) {
   return { latest, previous, change, changePercent };
 }
 
-export function closingChart(candles: DailyCandle[], width = 720) {
+export function closingChart<T extends { tradingDate: string; close: number }>(candles: T[], width = 720) {
   if (!candles.length) return { points: [], segments: [], ticks: [], hasGaps: false };
   const dates = candles.map((candle) => Date.parse(`${candle.tradingDate}T00:00:00Z`));
   const prices = candles.map((candle) => candle.close);
