@@ -25,6 +25,9 @@ test("A4-T01 pure capability policy distinguishes disabled, unavailable, queue d
   const mongo = capabilitySnapshot({ ...healthy, mongoReady: false });
   assert.equal(mongo.capabilities.account, "unavailable");
   assert.equal(mongo.capabilities.fixtureRead, "ready");
+  const fixtureDown = capabilitySnapshot({ ...healthy, fixtureReady: false });
+  assert.equal(fixtureDown.capabilities.fixtureRead, "unavailable");
+  assert.equal(fixtureDown.capabilities.watchlist, "ready");
   assert.equal(capabilitySnapshot({ ...healthy, shuttingDown: true }).capabilities.fixtureRead, "unavailable");
 });
 

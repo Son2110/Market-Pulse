@@ -234,3 +234,48 @@ test("PUT /:id/symbols/:symbol enforces the 10-symbol limit atomically and disti
     await once(server, "close");
   }
 });
+
+test("createWatchlistApi initializes from symbol registry without fixture provider", async () => {
+  const writes: Record<string, unknown>[] = [];
+  let stored: Record<string, unknown> | null = null;
+  const collection = {
+    createIndex: async () => undefined,
+    findOne: async () => stored,
+    insertOne: async (record: Record<string, unknown>) => { writes.push(record); stored = record; },
+    findOneAndUpdate: async (_filter: Record<string, unknown>, update: { $addToSet?: { symbols: string } }) => {
+      if (!stored) return null;
+      const symbols = [...(stored.symbols as string[])];
+      if (update.$addToSet && !symbols.includes(update.$addToSet.symbols)) symbols.push(update.$addToSet.symbols);
+      stored = { ...stored, symbols };
+      return stored;
+    },
+    deleteOne: async () => ({ deletedCount: 1 }),
+  };
+  const api = createWatchlistApi({
+    db: { collection: () => collection } as unknown as Db,
+    authenticate,
+    isReady: () => true,
+  });
+  await api.initialize();
+  const server = createServer(createApp({
+    checks: { mongo: async () => true, redis: async () => true },
+    watchlistRouter: api.router,
+    applicationReady: () => true,
+  }));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("test server did not bind");
+  const base = `http://127.0.0.1:${address.port}`;
+  try {
+    const created = await send(base, "", "POST", JSON.stringify({ name: "Registry WL" }));
+    assert.equal(created.status, 201);
+    const added = await send(base, `/${(await created.json()).data.id}/symbols/SHS`, "PUT");
+    assert.equal(added.status, 200);
+    assert.deepEqual((await added.json()).data.symbols, ["SHS"]);
+    await error(await send(base, `/${id}/symbols/VNINDEX`, "PUT"), 400, "invalid_request");
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+});

@@ -14,7 +14,7 @@ interface WatchlistRecord {
 export interface WatchlistOptions {
   db: Db;
   authenticate: RequestHandler;
-  provider: AssetCatalogProvider;
+  provider?: AssetCatalogProvider;
   isReady: () => boolean;
   now?: () => number;
   registry?: SymbolRegistry;
@@ -170,19 +170,29 @@ export function createWatchlistApi(options: WatchlistOptions): { router: Router;
     router,
     initialize: async () => {
       allowedSymbols = undefined;
-      const assets = await options.provider.getAssets();
-      const equities = assets.filter((asset) => asset.assetType === "equity");
-      const symbols = new Set(equities.map((asset) => asset.symbol));
-      const assetIds = new Set(equities.map((asset) => asset.assetId));
-      if (equities.length !== 10 || symbols.size !== 10 || assetIds.size !== 10
-        || equities.some((asset) => !asset.assetId || !/^[A-Z0-9][A-Z0-9._-]{0,31}$/u.test(asset.symbol) || asset.symbol === "VNINDEX")) {
-        throw new Error("Watchlist catalog unavailable");
+      const registry = options.registry ?? DEFAULT_SYMBOL_REGISTRY;
+      const symbols = new Set<string>();
+      for (const profile of registry.symbols) {
+        if (profile.assetType === "equity") {
+          if (!profile.assetId || !/^[A-Z0-9][A-Z0-9._-]{0,31}$/u.test(profile.symbol) || profile.symbol === "VNINDEX") {
+            throw new Error("Watchlist catalog unavailable");
+          }
+          symbols.add(profile.symbol);
+        }
+      }
+      if (symbols.size === 0) throw new Error("Watchlist catalog unavailable");
+      if (options.provider) {
+        const assets = await options.provider.getAssets();
+        const equities = assets.filter((asset) => asset.assetType === "equity");
+        const fixtureSymbols = new Set(equities.map((asset) => asset.symbol));
+        const assetIds = new Set(equities.map((asset) => asset.assetId));
+        if (equities.length !== 10 || fixtureSymbols.size !== 10 || assetIds.size !== 10
+          || equities.some((asset) => !asset.assetId || !/^[A-Z0-9][A-Z0-9._-]{0,31}$/u.test(asset.symbol) || asset.symbol === "VNINDEX")) {
+          throw new Error("Watchlist catalog unavailable");
+        }
+        for (const symbol of fixtureSymbols) symbols.add(symbol);
       }
       await collection.createIndex({ userId: 1 }, { unique: true, name: "watchlist_user_unique" });
-      const registry = options.registry ?? DEFAULT_SYMBOL_REGISTRY;
-      for (const profile of registry.symbols) {
-        if (profile.assetType === "equity") symbols.add(profile.symbol);
-      }
       allowedSymbols = symbols;
     },
   };

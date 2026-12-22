@@ -8,8 +8,8 @@
 |---|---|---|---|---|
 | `users` | `ObjectId` | `{ email: 1 }` (`unique`, `email_unique`) | App-level (`auth.ts`) | `findOne({ email })`, `findOne({ _id })` |
 | `sessions` | `ObjectId` | `{ tokenHash: 1 }` (`unique`, `token_hash_unique`), `{ expiresAt: 1 }` (`expireAfterSeconds: 0`, `session_expiry_ttl`) | App-level (`auth.ts`) | `findOne({ tokenHash, expiresAt: { $gt: now } })`, `deleteOne` khi logout |
-| `watchlists` | `ObjectId` | `{ userId: 1 }` (`unique`, `watchlist_user_unique`) | App-level (`watchlists.ts`) | `findOne({ userId })`, `findOneAndUpdate` nguyên tử (tối đa 10 mã) |
-| `ingestion_deliveries` | `string` (≤ 100 chars) | `{ status: 1, updatedAt: 1 }` (`outbox_nonterminal`) | `$jsonSchema` (`strict`/`error`) | Worker quét tối đa 100 bản ghi nonterminal; `collection-status` đọc `find({ _id: { $in: ids } }).limit(32)` |
+| `watchlists` | `ObjectId` | `{ userId: 1 }` (`unique`, `watchlist_user_unique`) | App-level (`watchlists.ts`, tách khỏi fixture provider) | `findOne({ userId })`, `findOneAndUpdate` nguyên tử (tối đa 10 mã) |
+| `ingestion_deliveries` | `string` (≤ 100 chars) | `{ status: 1, updatedAt: 1 }` (`outbox_nonterminal`), `{ finishedAt: 1 }` (`terminal_deliveries_ttl`, partial TTL 90 ngày cho `success`/`failure`) | `$jsonSchema` (`strict`/`error`) | Worker quét tối đa 100 bản ghi nonterminal; `progress()` gộp batch `PROGRESS_BATCH_SIZE = 25`; `collection-status` đọc `find({ _id: { $in: ids } }).limit(32)` |
 | `canonical_assets` | `string` (`assetId`) | — | `$jsonSchema` (`strict`/`error`) | Insert bất biến theo `_id` cho fixture/canonical ingestion |
 | `canonical_observations` | `string` | — | `$jsonSchema` (`strict`/`error`) | Insert bất biến theo `_id` cho fixture/canonical ingestion |
 | `observed_assets` | `string` (`assetId`, ≤ 32 chars) | — | `$jsonSchema` (`strict`/`error`, `additionalProperties: false`) | Search: `find({ _id: { $in: ids } }, { singleBatch: true }).limit(ids.length)`; Detail: `findOne({ _id })` |
@@ -29,9 +29,9 @@
 
 ## 3. Quyết định kiến trúc dữ liệu cho Phase 2
 
-1. **90-day TTL cho `ingestion_deliveries` ở trạng thái kết thúc (`success` / `failure`):** Đảm bảo bảng outbox không phình to vô hạn khi chạy hằng ngày, đồng thời lưu tóm tắt trạng thái thu thập gọn (compact status summary) trên candle để `/collection-status` không mất lịch sử khi receipt đã hết hạn TTL.
+1. **90-day TTL cho `ingestion_deliveries` ở trạng thái kết thúc (`success` / `failure`):** Đã triển khai partial TTL index `terminal_deliveries_ttl` (`expireAfterSeconds: 7776000` trên `finishedAt`) để outbox không phình to vô hạn; phần lưu tóm tắt trạng thái thu thập gọn trên candle sẽ bổ sung khi mở rộng lịch sử dài hạn.
 2. **Chiến lược biểu diễn kép (Dual-representation) cho số thập phân:** Giữ nguyên canonical decimal `string` trong `raw` / `revisions` (bảo toàn RFC 8785 canonical JSON và SHA-256 digest); chỉ bổ sung trường `Decimal128` ở lớp projection khi cần sort/filter/movers/breadth phía database.
-3. **Gộp cập nhật `progress()` theo batch trong `ingestion-store.ts`:** Thay vì gọi `updateOne` cho từng bản ghi đơn lẻ khi worker xử lý delivery, gộp cập nhật tiến độ theo batch để giảm tải ghi MongoDB.
+3. **Gộp cập nhật `progress()` theo batch trong `ingestion-store.ts`:** Đã triển khai `PROGRESS_BATCH_SIZE = 25` để gộp cập nhật `counts` theo batch và flush cuối `persist()`, giảm tải ghi MongoDB.
 4. **Giữ nguyên `canonical_*` và `gold_*` sau feature flag:** Không xóa các collection này; giữ cách ly hoàn toàn với luồng observed.
 
 ## 4. Vai trò Redis 7.4

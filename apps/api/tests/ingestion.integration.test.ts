@@ -332,4 +332,10 @@ test("legacy nonterminal outbox rows without family and pre-queued jobs dispatch
   const replay = await context.store.accept("legacy-gold", digest(goldPayload as unknown as Json), goldPayload);
   assert.equal(replay.status, "success");
   assert.equal(replay.family, undefined);
+
+  const indexes = await context.store.deliveries.indexes();
+  const ttlIndex = indexes.find(index => index.name === "terminal_deliveries_ttl");
+  assert(ttlIndex);
+  assert.equal(ttlIndex.expireAfterSeconds, 7776000);
+  assert.deepEqual(ttlIndex.partialFilterExpression, { status: { $in: ["success", "failure"] } });
 });

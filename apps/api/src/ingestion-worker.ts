@@ -82,7 +82,7 @@ export async function startIngestionWorker(
       if (job.name !== queueJobName(classified.family)) throw new ContractError();
       const counts = await store.persist(
         current,
-        (count) => options.hooks?.afterWrite?.(count, current._id) ?? Promise.resolve(),
+        options.hooks?.afterWrite ? (count) => options.hooks!.afterWrite!(count, current._id) : undefined,
         () => options.hooks?.afterRevision?.(current._id) ?? Promise.resolve(),
         () => options.hooks?.afterSnapshot?.(current._id) ?? Promise.resolve(),
       );

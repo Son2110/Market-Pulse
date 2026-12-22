@@ -287,8 +287,6 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
   const data = { asset: { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" },
     dataset: { mode: "observed", label: "OBSERVED KBS DAILY CANDLES — FRESHNESS UNKNOWN", freshness: "unknown", sessionCalendar: "unverified" } };
   const range = { from: "2026-10-04", to: "2026-11-02" };
-  const meta = { status: "available", provider: "KBS", interval: "1d", latestTradingDate: range.to, range, calendarDays: 30,
-    sourceAsOf: null, freshness: "unknown", completeness: "unknown", selectionSemantics: "max_stored_trading_date" };
   const candle = { assetId: "VN:HOSE:FPT", tradingDate: range.to, interval: "1d", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh", adjustmentBasis: "unknown",
     open: "100000.123456789123456789", high: "110000", low: "90000", close: "101000.123456789123456789", volume: null, volumeUnit: "not_available",
     providerTimeLabel: "2026-11-02 00:00:00", timeProvenance: "provider_naive_calendar_label", sourceAsOf: null, collectedAt: "2026-11-03T07:00:00.123456+07:00",
@@ -299,23 +297,31 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
     meta: { scope: "stored observed equities", label: "STORED OBSERVED ASSET CATALOG — COVERAGE LIMITED TO FPT", provider: "KBS", dataset: data.dataset,
       sourceAsOf: null, collectedAt: null, freshness: "unknown", coverage: ["FPT"], availability: "catalog_only", assetOrigin: "stored_observed_asset" },
   };
-  let windowFails = true; let fixtureCalls = 0;
+  let batchFails = true; let fixtureCalls = 0;
   await page.route("**/api/observed/assets/search?*", async route => {
     const q = new URL(route.request().url()).searchParams.get("q");
     await route.fulfill({ json: q === "FPT" ? searchBody : { ...searchBody, data: [], meta: { ...searchBody.meta, dataset: null } } });
   });
-  await page.route("**/api/observed/assets/HPG/latest-window", async route => {
-    await route.fulfill({ json: { data: { asset: { assetId: "VN:HOSE:HPG", symbol: "HPG", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" }, dataset: data.dataset }, meta: { ...meta, status: "no_data", latestTradingDate: null, range: null } } });
-  });
-  await page.route("**/api/observed/assets/FPT/latest-window", async route => {
-    if (windowFails) { await route.fulfill({ status: 503, json: { error: "observed_latest_window_unavailable" } }); return; }
-    await route.fulfill({ json: { data, meta } });
-  });
-  await page.route("**/api/observed/assets/FPT/history?*", async route => {
-    const params = new URL(route.request().url()).searchParams;
-    const requestedRange = { from: params.get("from"), to: params.get("to") };
-    await route.fulfill({ json: { data: { ...data, candles: [candle] }, meta: { status: "available", provider: "KBS", interval: "1d", requestedRange,
-      returnedRange: { from: range.to, to: range.to }, sourceAsOf: null, completeness: "unknown", selectionSemantics: "per_bar_max_collected_at_utc_microseconds_then_content_digest" } } });
+  await page.route("**/api/observed/assets/latest?*", async route => {
+    const symbolsParam = new URL(route.request().url()).searchParams.get("symbols") ?? "";
+    const symbols = symbolsParam.split(",").filter(Boolean);
+    if (symbols.includes("FPT") && batchFails) {
+      await route.fulfill({ status: 503, json: { error: "observed_latest_unavailable" } });
+      return;
+    }
+    const items = symbols.map(symbol => symbol === "FPT"
+      ? { symbol: "FPT", asset: data.asset, candle }
+      : { symbol, asset: null, candle: null });
+    const hasCandle = items.some(item => item.candle !== null);
+    await route.fulfill({
+      json: {
+        data: { dataset: hasCandle ? data.dataset : null, items },
+        meta: {
+          status: hasCandle ? "available" : "no_data", provider: "KBS", interval: "1d", requestedSymbols: symbols,
+          sourceAsOf: null, freshness: "unknown", completeness: "unknown", selectionSemantics: "per_symbol_max_stored_trading_date",
+        },
+      },
+    });
   });
   await register(page);
   await page.getByRole("link", { name: "Mở danh sách theo dõi", exact: true }).click();
@@ -348,7 +354,7 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
   const fptRow = table.getByRole("row", { name: /^FPT/ });
   await expect(fptRow.getByRole("button", { name: "Tải lại giá FPT", exact: true })).toBeVisible();
   await expect(fptRow).toContainText("HOSE · Cổ phiếu đã đăng ký");
-  windowFails = false;
+  batchFails = false;
   await fptRow.getByRole("button", { name: "Tải lại giá FPT", exact: true }).click();
   await expect(fptRow).toContainText(`${candle.close} VND`);
   await expect(fptRow).toContainText("HOSE · Dữ liệu đã lưu");

@@ -296,3 +296,41 @@ test("real Mongo multi-symbol registry proof persists and serves VCB alongside F
     assert.deepEqual(await hpgRes.json(), { error: "asset_not_found" });
   }
 });
+
+test("ObservedHistoryService.latestBatch returns max stored tradingDate per symbol and fails closed on corruption", { timeout: 30000 }, async t => {
+  const c = await setup(); t.after(c.close);
+  await c.persist("fpt-older", observed());
+  const fptNewer = addDate(observed(), "2026-10-05");
+  fptNewer.candles[1]!.close = "1365";
+  rehash(fptNewer);
+  await c.persist("fpt-newer", fptNewer);
+
+  const vcb = observed();
+  vcb.request.symbol = "VCB";
+  vcb.assets[0] = { assetId: "VN:HOSE:VCB", symbol: "VCB", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" };
+  vcb.candles[0]!.assetId = "VN:HOSE:VCB";
+  vcb.candles[0]!.tradingDate = "2026-10-03";
+  vcb.candles[0]!.providerTimeLabel = "2026-10-03 07:00";
+  vcb.candles[0]!.close = "1420.5";
+  vcb.candles[0]!.barId = digest(["KBS", "VN:HOSE:VCB", "1d", "2026-10-03", "unknown"]);
+  rehash(vcb);
+  await c.persist("vcb-1", vcb);
+
+  const service = new ObservedHistoryService(c.db, 1000);
+  const batch = await service.latestBatch(["VCB", "HPG", "FPT"]);
+  assert.equal(batch.meta.status, "available");
+  assert.deepEqual(batch.meta.requestedSymbols, ["VCB", "HPG", "FPT"]);
+  assert.equal(batch.data.items[0]?.symbol, "VCB");
+  assert.equal(batch.data.items[0]?.candle?.tradingDate, "2026-10-03");
+  assert.equal(batch.data.items[0]?.candle?.close, "1420.5");
+  assert.equal(batch.data.items[1]?.symbol, "HPG");
+  assert.equal(batch.data.items[1]?.asset, null);
+  assert.equal(batch.data.items[1]?.candle, null);
+  assert.equal(batch.data.items[2]?.symbol, "FPT");
+  assert.equal(batch.data.items[2]?.candle?.tradingDate, "2026-10-05");
+  assert.equal(batch.data.items[2]?.candle?.close, "1365");
+
+  // Orphan candle without observed_assets document must fail closed.
+  await c.db.collection<{ _id: string }>("observed_assets").deleteOne({ _id: "VN:HOSE:VCB" });
+  await assert.rejects(service.latestBatch(["VCB", "FPT"]), /observed_history_invalid_storage/);
+});

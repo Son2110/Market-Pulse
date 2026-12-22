@@ -171,3 +171,80 @@ test("latest window HTTP rejects arbitrary ranges/parameters and unsupported sym
   }
   assert.deepEqual(called, ["FPT", "VNINDEX"]);
 });
+
+test("observed latest batch HTTP validates symbols, preserves order, handles no_data, and sanitizes 503", async t => {
+  const calls: string[][] = [];
+  let fail = false;
+  let ready = true;
+  const fptPayload = observed();
+  const vcbPayload = observed();
+  vcbPayload.assets[0] = { assetId: "VN:HOSE:VCB", symbol: "VCB", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" };
+  vcbPayload.candles[0]!.assetId = "VN:HOSE:VCB";
+  vcbPayload.candles[0]!.close = "92500";
+  rehash(vcbPayload);
+  const reader: ObservedHistoryReader = {
+    read: async () => null,
+    latestBatch: async (symbols) => {
+      calls.push(symbols);
+      if (fail) throw new Error("private mongo host");
+      return {
+        data: {
+          dataset: symbols.includes("HPG") && symbols.length === 1 ? null : (fptPayload.dataset as never),
+          items: symbols.map(symbol => symbol === "FPT"
+            ? { symbol, asset: fptPayload.assets[0] as never, candle: fptPayload.candles[0] as never }
+            : symbol === "VCB"
+              ? { symbol, asset: vcbPayload.assets[0] as never, candle: vcbPayload.candles[0] as never }
+              : { symbol, asset: null, candle: null }),
+        },
+        meta: {
+          status: symbols.some(s => s === "FPT" || s === "VCB") ? "available" : "no_data",
+          provider: "KBS", interval: "1d", requestedSymbols: symbols,
+          sourceAsOf: null, freshness: "unknown", completeness: "unknown",
+          selectionSemantics: "per_symbol_max_stored_trading_date",
+        },
+      };
+    },
+  };
+  const server = createServer(createApp({
+    checks: { mongo: async () => true, redis: async () => true },
+    observedHistoryRouter: createObservedHistoryRouter(reader, () => ready),
+  }));
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const address = server.address(); assert(address && typeof address === "object");
+  const base = `http://127.0.0.1:${address.port}/api/observed/assets/latest`;
+
+  const ok = await fetch(`${base}?symbols=vcb,HPG,fpt`);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get("cache-control"), "no-store");
+  const okBody = await ok.json();
+  assert.deepEqual(okBody.meta.requestedSymbols, ["VCB", "HPG", "FPT"]);
+  assert.deepEqual(okBody.data.items.map((item: { symbol: string }) => item.symbol), ["VCB", "HPG", "FPT"]);
+  assert.equal(okBody.data.items[1].asset, null);
+  assert.equal(okBody.data.items[1].candle, null);
+  assert.equal(okBody.meta.status, "available");
+
+  const empty = await fetch(`${base}?symbols=HPG`);
+  assert.equal(empty.status, 200);
+  const emptyBody = await empty.json();
+  assert.equal(emptyBody.meta.status, "no_data");
+  assert.equal(emptyBody.data.dataset, null);
+
+  const tooMany = Array.from({ length: 34 }, (_, i) => `S${i}`).join(",");
+  for (const query of ["", "?symbols=", "?symbols=FPT,FPT", "?symbols=FPT,fpt", "?symbols=AAA", "?symbols=VNINDEX", "?symbols=FPT&extra=1", "?symbols=FPT&symbols=VCB", `?symbols=${tooMany}`, "?symbols=%24FPT"]) {
+    const bad = await fetch(`${base}${query}`);
+    assert.equal(bad.status, 400, query);
+    assert.deepEqual(await bad.json(), { error: "invalid_query" });
+    assert.equal(bad.headers.get("cache-control"), "no-store");
+  }
+
+  fail = true;
+  const err503 = await fetch(`${base}?symbols=FPT`);
+  assert.equal(err503.status, 503);
+  assert.deepEqual(await err503.json(), { error: "observed_latest_unavailable" });
+  fail = false; ready = false;
+  const notReady = await fetch(`${base}?symbols=FPT`);
+  assert.equal(notReady.status, 503);
+  assert.deepEqual(await notReady.json(), { error: "observed_latest_unavailable" });
+  assert.deepEqual(calls, [["VCB", "HPG", "FPT"], ["HPG"], ["FPT"]]);
+});

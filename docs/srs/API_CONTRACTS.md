@@ -60,7 +60,7 @@
 | `GET` | `/api/observed/assets/:symbol/latest-window` | Public | Khám phá cửa sổ 30 ngày lịch kết thúc ở `tradingDate` mới nhất đã lưu (hỗ trợ 34 mã registry). |
 | `GET` | `/api/observed/assets/:symbol/history?from=…&to=…` | Public | Trả nến ngày KBS đã lưu (tối đa 32 ngày / chênh ≤ 31 ngày, `adjustmentBasis: "unknown"` / `"not_applicable"`). |
 | `GET` | `/api/observed/assets/:symbol/collection-status?from=…&to=…` | Public | Thống kê số nến theo trạng thái delivery tham chiếu (`non_atomic_read`). |
-| `GET` | `/api/observed/assets/latest?symbols=…` | Public | **Planned Phase 2:** Đọc batch giá mới nhất cho danh sách mã (watchlist / bảng giá). |
+| `GET` | `/api/observed/assets/latest?symbols=…` | Public | Đọc batch giá mới nhất cho 1–33 mã cổ phiếu registry (`200`, `400 invalid_query`, `503 observed_latest_unavailable`). |
 
 ### Gold Synthetic Reads (`GOLD_READS_ENABLED=true`, API-only)
 

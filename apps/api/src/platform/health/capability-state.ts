@@ -27,7 +27,7 @@ export function capabilitySnapshot(input: CapabilityInputs) {
     capabilities: {
       fixtureRead: state(true, input.fixtureReady),
       account: state(true, mongo),
-      watchlist: state(true, mongo && input.fixtureReady),
+      watchlist: state(true, mongo),
       observedRead: state(input.observedEnabled, mongo),
       goldRead: state(input.goldEnabled, mongo),
       ingestionAcceptance: state(input.ingestionEnabled, ingestion),
