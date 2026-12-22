@@ -47,6 +47,18 @@ Replace the date placeholder with the specifically authorized canonical date. Bo
 
 **Observed result:** the single authorized real run for `2026-11-02` collected/persisted one candle per symbol; both exact history comparisons passed, then owned resources were deleted. Later auth/project/proxy guards were tested offline without repeating provider calls. See [evidence and limits](REAL_DATA_CORE_AUDIT.md#real-eod-persisted-history-diagnostic--03112026). This completes the bounded diagnostic feature/sample, not daily activation, all FR-18, the complete product journey or public display.
 
+## Multi-symbol EOD runner options · Phase 3A
+
+`collector.eod_cli` and `collector.eod_runner.run(...)` now support opt-in multi-symbol execution while preserving the default `("FPT", "VNINDEX")` behavior when omitted:
+
+- `--basket {core,hot,all}` selects `core` (`FPT`, `VNINDEX`), `hot` (`HOT_BASKET_SYMBOLS`, currently 30 VN30 equities + `VNINDEX` = 31 symbols), or `all` (all 34 registered symbols).
+- `--symbols FPT,VCB,...` selects 1..N unique registered symbols (mutually exclusive with `--basket`).
+- `--delay-seconds FLOAT` sleeps between consecutive provider calls (`0`–`30` seconds) to pace requests.
+- `--continue-on-symbol-error` skips non-fatal per-symbol failures (`provider_timeout`, `malformed_provider_response`, etc.) and marks aggregate status `partial`, while **always stopping immediately** on fatal provider errors (`rate_limited`, `access_blocked`, `provider_not_installed`, `unsupported_provider_version`).
+- `--lock-file PATH` uses a non-blocking exclusive OS file lease (`fcntl.flock` on POSIX / `msvcrt.locking` on Windows) for cross-container runs sharing a mounted volume instead of the host-loopback TCP lease.
+
+Live activation, upstream purpose-specific rights, cadence/quota, `volume` and `adjustmentBasis` gates remain open and unchanged.
+
 ## Local EOD foundation · 03/11/2026
 
 The new [EOD command](../services/collector/collector/eod_cli.py) and [runner](../services/collector/collector/eod_runner.py) implement the authorized offline foundation on baseline `090b5b6` after PR #44 merged. **Live activation remains pending.** This slice made no provider call or real-data submission, added no dependencies, scheduler, CI job or application flag, and preserves the existing fixture and manual probe commands. It does not complete FR-18 or accept real-data product coverage.

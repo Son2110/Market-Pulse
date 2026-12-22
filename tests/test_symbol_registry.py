@@ -5,7 +5,7 @@ import json
 import unittest
 from pathlib import Path
 
-from scripts.symbol_registry import PROFILES, REGISTERED_SYMBOLS, create_registry, symbol_profile
+from scripts.symbol_registry import HOT_BASKET_SYMBOLS, PROFILES, REGISTERED_SYMBOLS, create_registry, symbol_profile
 from scripts.validate_observed_candles import validate_observed_candles
 
 
@@ -25,6 +25,11 @@ class SymbolRegistryTests(unittest.TestCase):
                                                "currency": None, "unit": "index_point", "adjustmentBasis": "not_applicable", "hotBasket": True})
         self.assertIsNone(symbol_profile("fpt"))
         self.assertIsNone(symbol_profile("AAA"))
+        self.assertEqual(len(HOT_BASKET_SYMBOLS), 31)
+        self.assertIn("FPT", HOT_BASKET_SYMBOLS)
+        self.assertIn("VNINDEX", HOT_BASKET_SYMBOLS)
+        for non_hot in ("SHS", "PVS", "BSR"):
+            self.assertNotIn(non_hot, HOT_BASKET_SYMBOLS)
 
     def test_factory_supports_other_exchanges_and_rejects_bad_documents(self):
         entry = {"symbol": "VCB", "assetType": "equity", "exchange": "HOSE"}

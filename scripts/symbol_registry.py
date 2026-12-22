@@ -43,6 +43,7 @@ def create_registry(document: dict) -> dict[str, dict]:
 
 PROFILES = create_registry(json.loads(REGISTRY_PATH.read_text(encoding="utf-8")))
 REGISTERED_SYMBOLS = tuple(PROFILES)
+HOT_BASKET_SYMBOLS = tuple(symbol for symbol, item in PROFILES.items() if item.get("hotBasket") is True)
 
 
 def symbol_profile(symbol: str) -> dict | None:
