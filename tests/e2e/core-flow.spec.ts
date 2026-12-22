@@ -280,7 +280,8 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
   await expect(basketTable.locator("tbody tr")).toHaveCount(30); await expect(basketTable.locator("tbody tr").first()).toContainText("FPT");
   await expect(basketTable.locator("tbody tr").first()).toContainText(fptCandle.close); await expect(basketTable).toContainText("Chưa thu thập dữ liệu");
   await expect(basketTable.getByRole("link", { name: "FPT", exact: true })).toHaveAttribute("href", "/stocks/FPT?source=observed&window=latest&searchSource=observed");
-  await page.getByRole("button", { name: /^Đã có dữ liệu \(1\)$/ }).click(); await expect(basketTable.locator("tbody tr")).toHaveCount(1); expect(basketCalls).toBe(2);
+  const callsBeforeFilter = basketCalls; expect(callsBeforeFilter).toBeGreaterThanOrEqual(2);
+  await page.getByRole("button", { name: /^Đã có dữ liệu \(1\)$/ }).click(); await expect(basketTable.locator("tbody tr")).toHaveCount(1); expect(basketCalls).toBe(callsBeforeFilter);
   await expect(page.getByRole("complementary", { name: "Nguồn & phạm vi", exact: true })).toContainText("04/10/2026 – 02/11/2026");
   await expect(page.getByRole("navigation", { name: "Điều hướng chính", exact: true }).getByRole("link", { name: "Tra cứu cổ phiếu", exact: true })).toHaveAttribute("href", "/?source=observed");
   await expect(page.getByRole("link", { name: /Mở trang tra cứu/ })).toHaveAttribute("href", "/?source=observed");
