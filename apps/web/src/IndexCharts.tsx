@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { observedChart } from "./observed-detail.js";
 import type { ObservedIndexCandle } from "./observed-market-overview.js";
 import { closingChart } from "./stock-detail.js";
@@ -10,7 +10,8 @@ const date = (value: string) => value.split("-").reverse().join("/");
 /** Tracks the rendered width of an element so SVG geometry matches the container. */
 function useWidth(ref: RefObject<HTMLElement | SVGSVGElement | null>) {
   const [width, setWidth] = useState(720);
-  useEffect(() => {
+  // Layout effect measures before paint so narrow screens do not flash the 720px default.
+  useLayoutEffect(() => {
     const element = ref.current; if (!element) return;
     const resize = () => setWidth(Math.max(200, element.getBoundingClientRect().width));
     resize(); const observer = new ResizeObserver(resize); observer.observe(element);
