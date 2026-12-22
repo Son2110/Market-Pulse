@@ -8,6 +8,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -341,6 +342,118 @@ class EodHttpRecoveryTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join(timeout=5)
+
+
+class EodBasketAndResilienceTests(unittest.TestCase):
+    def setUp(self):
+        self.environment = patch.dict(os.environ, ENV)
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+        self.lock = patch.object(runner, "LocalRunLock")
+        self.lock.start()
+        self.addCleanup(self.lock.stop)
+        self.collect_patch = patch.object(runner, "collect", side_effect=lambda symbol, *_args, **_kwargs: (document(symbol), {}))
+        self.collect = self.collect_patch.start()
+        self.addCleanup(self.collect_patch.stop)
+        self.submit_patch = patch.object(runner, "submit", side_effect=receipt)
+        self.submit = self.submit_patch.start()
+        self.addCleanup(self.submit_patch.stop)
+        self.sleep_patch = patch.object(runner, "_sleep")
+        self.sleep = self.sleep_patch.start()
+        self.addCleanup(self.sleep_patch.stop)
+
+    def test_baskets_and_custom_symbols_selection(self):
+        self.assertEqual([row["symbol"] for row in runner.run(enable_eod=True, target_date=TARGET, basket="core")["symbols"]], ["FPT", "VNINDEX"])
+        self.assertEqual(len(runner.run(enable_eod=True, target_date=TARGET, basket="hot")["symbols"]), 31)
+        self.assertEqual(len(runner.run(enable_eod=True, target_date=TARGET, basket="all")["symbols"]), 34)
+        self.collect.reset_mock()
+        result = runner.run(enable_eod=True, target_date=TARGET, symbols=["vcb", " HPG "])
+        self.assertEqual(result["status"], "collected")
+        self.assertEqual([call.args[0] for call in self.collect.call_args_list], ["VCB", "HPG"])
+
+    def test_basket_symbol_delay_and_error_policy_validation(self):
+        invalid_cases = [
+            {"basket": "core", "symbols": ["FPT"]},
+            {"basket": "unknown"},
+            {"symbols": []},
+            {"symbols": ["FPT", "FPT"]},
+            {"symbols": ["AAA"]},
+            {"symbols": "FPT"},
+            {"delay_seconds": -0.1},
+            {"delay_seconds": 30.1},
+            {"delay_seconds": float("nan")},
+            {"delay_seconds": float("inf")},
+            {"delay_seconds": True},
+            {"continue_on_symbol_error": "yes"},
+            {"lock_file": "   "},
+        ]
+        for options in invalid_cases:
+            with self.subTest(options=options), self.assertRaises(runner.EodError):
+                runner.run(enable_eod=True, target_date=TARGET, **options)
+        self.collect.assert_not_called()
+        self.sleep.assert_not_called()
+
+    def test_pacing_delay_sleeps_only_between_consecutive_symbols(self):
+        runner.run(enable_eod=True, target_date=TARGET, symbols=["FPT", "VCB", "HPG"], delay_seconds=1.5)
+        self.assertEqual([call.args for call in self.sleep.call_args_list], [(1.5,), (1.5,)])
+        self.sleep.reset_mock()
+        runner.run(enable_eod=True, target_date=TARGET, symbols=["FPT"], delay_seconds=2.0)
+        self.sleep.assert_not_called()
+
+    def test_continue_on_symbol_error_skips_nonfatal_but_stops_on_fatal(self):
+        self.collect.side_effect = [
+            AdapterError("provider_timeout"),
+            (document("VCB"), {}),
+            AdapterError("malformed_provider_response"),
+            (document("HPG"), {}),
+        ]
+        result = runner.run(enable_eod=True, target_date=TARGET, symbols=["FPT", "VCB", "SSI", "HPG"],
+                            submit_enabled=True, continue_on_symbol_error=True)
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual([row["collection"]["state"] for row in result["symbols"]], ["failed", "collected", "failed", "collected"])
+        self.assertEqual([row["delivery"]["state"] for row in result["symbols"]], ["not_submitted", "persisted", "not_submitted", "persisted"])
+
+        for fatal in ("rate_limited", "access_blocked", "provider_not_installed", "unsupported_provider_version"):
+            self.collect.reset_mock(side_effect=True)
+            self.sleep.reset_mock()
+            self.collect.side_effect = [AdapterError(fatal), (document("VCB"), {})]
+            stopped = runner.run(enable_eod=True, target_date=TARGET, symbols=["FPT", "VCB", "HPG"],
+                                 delay_seconds=1.0, continue_on_symbol_error=True)
+            with self.subTest(fatal=fatal):
+                self.assertEqual(stopped["status"], "failed")
+                self.assertEqual([row["collection"]["state"] for row in stopped["symbols"]], ["failed", "skipped", "skipped"])
+                self.assertEqual(stopped["symbols"][1]["collection"]["errorCode"], "fatal_provider_error")
+                self.collect.assert_called_once()
+                self.sleep.assert_not_called()
+
+    def test_file_run_lock_blocks_overlap_and_releases_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lock_path = Path(tmp) / "eod.lock"
+            with runner.FileRunLock(lock_path):
+                with self.assertRaisesRegex(runner.EodError, "overlap_lock_unavailable"):
+                    with runner.FileRunLock(lock_path):
+                        self.fail("overlap lock should not be acquired")
+            with runner.FileRunLock(lock_path):
+                pass
+            with self.assertRaisesRegex(runner.EodError, "overlap_lock_unavailable"):
+                with runner.FileRunLock(tmp):
+                    self.fail("directory path must be rejected")
+
+    def test_cli_flags_forward_to_runner(self):
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            code = main(["--enable-eod", "--target-date", TARGET, "--symbols", "FPT,VCB",
+                         "--delay-seconds", "0.5", "--continue-on-symbol-error"])
+        self.assertEqual(code, 0)
+        payload = json.loads(stdout.getvalue())
+        self.assertEqual([row["symbol"] for row in payload["symbols"]], ["FPT", "VCB"])
+        self.assertEqual([call.args for call in self.sleep.call_args_list], [(0.5,)])
+
+        bad_stdout = io.StringIO()
+        with contextlib.redirect_stdout(bad_stdout):
+            bad_code = main(["--enable-eod", "--target-date", TARGET, "--symbols", ""])
+        self.assertEqual(bad_code, 1)
+        self.assertEqual(json.loads(bad_stdout.getvalue())["errorCode"], "invalid_symbol_selection")
 
 
 if __name__ == "__main__":
