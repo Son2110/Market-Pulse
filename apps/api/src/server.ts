@@ -45,11 +45,9 @@ const auth = createAuthApi({
 const watchlists = createWatchlistApi({
   db: stores.mongo.db(),
   authenticate: auth.authenticate,
-  provider: marketData,
   isReady: () =>
     !shuttingDown
     && authReady
-    && marketDataReady
     && watchlistReady
     && stores.tracker.isMongoHealthy(),
 });
@@ -87,7 +85,6 @@ const server = createServer(
       !shuttingDown
       && connectedBefore
       && authReady
-      && marketDataReady
       && watchlistReady,
     ingestionCapabilityReady: () =>
       !shuttingDown

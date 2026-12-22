@@ -7,6 +7,8 @@ import { DEFAULT_SYMBOL_REGISTRY, type SymbolRegistry } from "./symbol-registry.
 
 export const ACTIVE_STATUSES: DeliveryStatus[] = ["accepted", "queued", "running"];
 export const MAX_ATTEMPTS = 3;
+export const PROGRESS_BATCH_SIZE = 25;
+export const TERMINAL_DELIVERY_TTL_SECONDS = 90 * 86400;
 export type DeliveryStatus = "accepted" | "queued" | "running" | "success" | "failure";
 export interface Counts { assets: number; observations: number }
 export interface Delivery {
@@ -68,6 +70,14 @@ export class IngestionStore {
       catch (error) { if (!(error instanceof MongoServerError) || error.code !== 48) throw error; await this.db.command({ collMod: name, validator, validationAction: "error", validationLevel: "strict" }); }
     }
     await this.deliveries.createIndex({ status: 1, updatedAt: 1 }, { name: "outbox_nonterminal" });
+    await this.deliveries.createIndex(
+      { finishedAt: 1 },
+      {
+        name: "terminal_deliveries_ttl",
+        expireAfterSeconds: TERMINAL_DELIVERY_TTL_SECONDS,
+        partialFilterExpression: { status: { $in: ["success", "failure"] } },
+      },
+    );
     await this.observed.initialize();
     await this.gold.initialize();
   }
@@ -96,22 +106,38 @@ export class IngestionStore {
   async persist(delivery: Delivery, afterWrite?: (count: number) => Promise<void>, afterRevision?: () => Promise<void>, afterSnapshot?: () => Promise<void>): Promise<Counts> {
     const classified = classifyDelivery(delivery, this.registry);
     const counts = { assets: 0, observations: 0 };
+    let dirty = 0;
+    const flushProgress = async () => {
+      if (dirty === 0) return;
+      await this.deliveries.updateOne({ _id: delivery._id, status: "running", attempts: delivery.attempts }, { $set: { counts, updatedAt: new Date() } });
+      dirty = 0;
+    };
     const progress = async (kind: "assets" | "observations") => {
       counts[kind]++;
-      await this.deliveries.updateOne({ _id: delivery._id, status: "running", attempts: delivery.attempts }, { $set: { counts, updatedAt: new Date() } });
+      dirty++;
+      if (afterWrite !== undefined || dirty >= PROGRESS_BATCH_SIZE) {
+        await flushProgress();
+      }
       await afterWrite?.(counts.assets + counts.observations);
     };
-    switch (classified.family) {
-      case "synthetic-gold":
-        await this.gold.persist(delivery, classified.payload, progress, afterRevision, afterSnapshot);
-        return counts;
-      case "observed-candle":
-        await this.observed.persist(delivery, classified.payload, progress, afterRevision);
-        return counts;
-      case "fixture-market":
-        await this.persistFixture(delivery, classified.payload, progress);
-        return counts;
+    try {
+      switch (classified.family) {
+        case "synthetic-gold":
+          await this.gold.persist(delivery, classified.payload, progress, afterRevision, afterSnapshot);
+          break;
+        case "observed-candle":
+          await this.observed.persist(delivery, classified.payload, progress, afterRevision);
+          break;
+        case "fixture-market":
+          await this.persistFixture(delivery, classified.payload, progress);
+          break;
+      }
+    } catch (error) {
+      await flushProgress().catch(() => undefined);
+      throw error;
     }
+    await flushProgress();
+    return counts;
   }
   private async persistFixture(delivery: Delivery, payload: FixturePayload, progress: (kind: "assets" | "observations") => Promise<void>): Promise<void> {
     const insert = async (collection: Collection<Canonical>, id: string, record: Json, natural: Document) => {

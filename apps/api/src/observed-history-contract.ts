@@ -1,3 +1,4 @@
+import type { ObservedCandle as ContractObservedCandle, ObservedDataset, ObservedEquityAsset, ObservedLatestBatch } from "@marketpulse/contracts/observed";
 import { isValidCalendarDate } from "@marketpulse/contracts/validation";
 import { readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -12,6 +13,86 @@ export interface ObservedLatestWindowResponse {
   meta: { status: "available" | "no_data"; provider: "KBS"; interval: "1d";
     latestTradingDate: string | null; range: ObservedHistoryRange | null; calendarDays: 30;
     sourceAsOf: null; freshness: "unknown"; completeness: "unknown"; selectionSemantics: "max_stored_trading_date" };
+}
+
+export const MAX_OBSERVED_LATEST_SYMBOLS = 33;
+
+const LATEST_SYMBOL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/;
+
+/** Parses and validates `symbols=...` for batch observed latest reads against registered equity profiles. */
+export function parseObservedLatestQuery(originalUrl: string, registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY): string[] | null {
+  const parameters = new URL(originalUrl, "http://localhost").searchParams;
+  const keys = [...parameters.keys()];
+  if (keys.length !== 1 || keys[0] !== "symbols" || parameters.getAll("symbols").length !== 1) return null;
+  const raw = parameters.get("symbols");
+  if (!raw) return null;
+  const tokens = raw.split(",");
+  if (tokens.length < 1 || tokens.length > MAX_OBSERVED_LATEST_SYMBOLS) return null;
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const token of tokens) {
+    if (!token || !LATEST_SYMBOL_PATTERN.test(token)) return null;
+    const symbol = token.toUpperCase();
+    if (seen.has(symbol)) return null;
+    const profile = registry.profile(symbol);
+    if (!profile || profile.assetType !== "equity") return null;
+    seen.add(symbol);
+    normalized.push(symbol);
+  }
+  return normalized;
+}
+
+/** Validates stored observed assets and latest candles and constructs the batch latest response envelope. */
+export function observedLatestBatchResponse(
+  symbols: readonly string[],
+  assetsById: ReadonlyMap<string, unknown>,
+  candlesByAssetId: ReadonlyMap<string, unknown>,
+  registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY,
+): ObservedLatestBatch {
+  for (const assetId of candlesByAssetId.keys()) {
+    if (!assetsById.has(assetId)) invalid();
+  }
+  let dataset: ObservedDataset | null = null;
+  let hasCandle = false;
+  const items = symbols.map(symbol => {
+    const profile = registry.profile(symbol);
+    if (!profile || profile.assetType !== "equity") invalid();
+    const assetDoc = assetsById.get(profile.assetId);
+    if (!assetDoc) {
+      if (candlesByAssetId.has(profile.assetId)) invalid();
+      return { symbol, asset: null, candle: null };
+    }
+    const validated = validatedObservedAsset(symbol, assetDoc, registry);
+    dataset ??= validated.dataset as unknown as ObservedDataset;
+    const candleDoc = candlesByAssetId.get(profile.assetId);
+    if (!candleDoc) {
+      return { symbol, asset: validated.asset as unknown as ObservedEquityAsset, candle: null };
+    }
+    const tradingDate = object(object(candleDoc).record).tradingDate;
+    if (typeof tradingDate !== "string" || !validObservedDate(tradingDate)) invalid();
+    const history = observedHistoryResponse(symbol, { from: tradingDate, to: tradingDate }, assetDoc, [candleDoc], registry);
+    const candle = history.data.candles[0];
+    if (!candle) invalid();
+    hasCandle = true;
+    return {
+      symbol,
+      asset: history.data.asset as unknown as ObservedEquityAsset,
+      candle: candle as unknown as ContractObservedCandle,
+    };
+  });
+  return {
+    data: { dataset, items },
+    meta: {
+      status: hasCandle ? "available" : "no_data",
+      provider: "KBS",
+      interval: "1d",
+      requestedSymbols: [...symbols],
+      sourceAsOf: null,
+      freshness: "unknown",
+      completeness: "unknown",
+      selectionSemantics: "per_symbol_max_stored_trading_date",
+    },
+  };
 }
 
 export function latestObservedRange(to: string): ObservedHistoryRange {

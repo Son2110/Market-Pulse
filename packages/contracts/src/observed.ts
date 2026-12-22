@@ -152,6 +152,29 @@ export interface ObservedIndexLatestWindow {
   };
 }
 
+export interface ObservedLatestItem {
+  symbol: string;
+  asset: ObservedEquityAsset | null;
+  candle: ObservedCandle | null;
+}
+
+export interface ObservedLatestBatch {
+  data: {
+    dataset: ObservedDataset | null;
+    items: ObservedLatestItem[];
+  };
+  meta: {
+    status: "available" | "no_data";
+    provider: "KBS";
+    interval: "1d";
+    requestedSymbols: string[];
+    sourceAsOf: null;
+    freshness: "unknown";
+    completeness: "unknown";
+    selectionSemantics: "per_symbol_max_stored_trading_date";
+  };
+}
+
 export const OBSERVED_DATASET: ObservedDataset = {
   mode: "observed",
   label: "OBSERVED KBS DAILY CANDLES — FRESHNESS UNKNOWN",

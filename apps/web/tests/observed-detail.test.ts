@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareDecimal, detailHref, detailMode, fetchObservedHistory, fetchObservedLatestWindow, isObservedHistory, isObservedLatestWindow, observedChart, ObservedError, observedErrorMessage, sampleRange, validatedSearch, validObservedRange, type ObservedCandle, type ObservedHistory, type ObservedLatestWindow } from "../src/observed-detail.js";
+import { compareDecimal, detailHref, detailMode, fetchObservedHistory, fetchObservedLatestBatch, fetchObservedLatestWindow, isObservedHistory, isObservedLatestBatch, isObservedLatestWindow, observedChart, ObservedError, observedErrorMessage, sampleRange, validatedSearch, validObservedRange, type ObservedCandle, type ObservedHistory, type ObservedLatestBatch, type ObservedLatestWindow } from "../src/observed-detail.js";
 import { createSymbolRegistry, DEFAULT_SYMBOL_REGISTRY, REGISTERED_EQUITY_SYMBOLS, REGISTERED_SYMBOLS } from "../src/symbol-registry.js";
 import { readFileSync } from "node:fs";
 
@@ -206,4 +206,47 @@ test("web symbol registry matches schema file and generalizes detail mode, lates
     assert.equal(url, "/api/observed/assets/SHS/history?from=2026-09-28&to=2026-10-07");
     return Response.json(shsHistory);
   }, 10_000, multiRegistry), shsHistory);
+});
+
+test("batch latest guard and fetch validate ordered items, no_data, and reject invalid envelopes", async () => {
+  const multiRegistry = createSymbolRegistry({
+    version: 1,
+    symbols: [
+      { symbol: "FPT", assetType: "equity", exchange: "HOSE" },
+      { symbol: "VCB", assetType: "equity", exchange: "HOSE" },
+      { symbol: "VNINDEX", assetType: "index", exchange: "INDEX" },
+    ],
+  });
+  const baseCandle = response().data.candles[0];
+  const batch: ObservedLatestBatch = {
+    data: {
+      dataset: { mode: "observed", label: "OBSERVED KBS DAILY CANDLES — FRESHNESS UNKNOWN", freshness: "unknown", sessionCalendar: "unverified" },
+      items: [
+        { symbol: "FPT", asset: { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" }, candle: baseCandle },
+        { symbol: "VCB", asset: null, candle: null },
+      ],
+    },
+    meta: {
+      status: "available", provider: "KBS", interval: "1d", requestedSymbols: ["FPT", "VCB"],
+      sourceAsOf: null, freshness: "unknown", completeness: "unknown", selectionSemantics: "per_symbol_max_stored_trading_date",
+    },
+  };
+  assert.equal(isObservedLatestBatch(batch, ["FPT", "VCB"], multiRegistry), true);
+  assert.equal(isObservedLatestBatch(batch, ["VCB", "FPT"], multiRegistry), false);
+
+  const noDataBatch: ObservedLatestBatch = {
+    data: { dataset: null, items: [{ symbol: "VCB", asset: null, candle: null }] },
+    meta: { ...batch.meta, status: "no_data", requestedSymbols: ["VCB"] },
+  };
+  assert.equal(isObservedLatestBatch(noDataBatch, ["VCB"], multiRegistry), true);
+  assert.equal(isObservedLatestBatch({ ...noDataBatch, meta: { ...noDataBatch.meta, status: "available" } }, ["VCB"], multiRegistry), false);
+
+  const signal = new AbortController().signal;
+  assert.deepEqual(await fetchObservedLatestBatch(["FPT", "VCB"], signal, async (url) => {
+    assert.equal(url, "/api/observed/assets/latest?symbols=FPT%2CVCB");
+    return Response.json(batch);
+  }, 10_000, multiRegistry), batch);
+  await assert.rejects(fetchObservedLatestBatch([], signal), error => error instanceof ObservedError && error.kind === "invalid");
+  await assert.rejects(fetchObservedLatestBatch(["VNINDEX"], signal, fetch, 10_000, multiRegistry), error => error instanceof ObservedError && error.kind === "invalid");
+  await assert.rejects(fetchObservedLatestBatch(["FPT"], signal, async () => new Response("", { status: 503 }), 10_000, multiRegistry), error => error instanceof ObservedError && error.kind === "unavailable");
 });

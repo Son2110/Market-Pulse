@@ -4,7 +4,9 @@ import {
   isValidObservedSource,
   validObservedRange,
   type ObservedCandle,
+  type ObservedEquityAsset,
   type ObservedHistory,
+  type ObservedLatestBatch,
   type ObservedLatestWindow,
   type ObservedRange,
 } from "@marketpulse/contracts/observed";
@@ -25,6 +27,7 @@ export {
   validObservedRange,
   type ObservedCandle,
   type ObservedHistory,
+  type ObservedLatestBatch,
   type ObservedLatestWindow,
   type ObservedRange,
 };
@@ -103,6 +106,34 @@ export async function fetchObservedLatestWindow(signal: AbortSignal, request: ty
     throw new ObservedError("network");
   } finally { clearTimeout(timer); }
 }
+function isValidObservedCandleRow(row: unknown, asset: ObservedEquityAsset): row is ObservedCandle {
+  if (
+    !hasExactKeys(row, OBSERVED_CANDLE_KEYS)
+    || !["assetId", "currency", "unit", "timezone"].every(key => row[key] === asset[key as keyof typeof asset])
+    || row.interval !== "1d"
+    || row.adjustmentBasis !== "unknown"
+    || row.volume !== null
+    || row.volumeUnit !== "not_available"
+    || row.sourceAsOf !== null
+    || row.timeProvenance !== "provider_naive_calendar_label"
+    || !isValidObservedSource(row.source)
+    || !validObservedDate(row.tradingDate)
+    || typeof row.providerTimeLabel !== "string"
+    || row.providerTimeLabel.length > 26
+    || !isValidProviderClock(row.providerTimeLabel)
+    || row.providerTimeLabel.slice(0, 10) !== row.tradingDate
+    || !isValidCollectedTimestamp(row.collectedAt)
+    || ![row.barId, row.contentDigest].every(hash => typeof hash === "string" && /^[a-f0-9]{64}$(?![\s\S])/.test(hash))
+    || !isPositiveCanonicalDecimal(row.open)
+    || !isPositiveCanonicalDecimal(row.high)
+    || !isPositiveCanonicalDecimal(row.low)
+    || !isPositiveCanonicalDecimal(row.close)
+  ) {
+    return false;
+  }
+  return !(compareDecimal(row.low, row.open) > 0 || compareDecimal(row.low, row.close) > 0 || compareDecimal(row.high, row.open) < 0 || compareDecimal(row.high, row.close) < 0);
+}
+
 /** Validates an observed daily candle history response against the requested range and equity symbol profile. */
 export function isObservedHistory(value: unknown, range: ObservedRange, symbol = "FPT", registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY): value is ObservedHistory {
   const profileItem = equityProfile(symbol, registry);
@@ -115,15 +146,81 @@ export function isObservedHistory(value: unknown, range: ObservedRange, symbol =
     || !matchesExactFields(meta.requestedRange, { ...range }) || meta.status !== (candles.length ? "available" : "no_data")) return false;
   let previous = "";
   for (const row of candles) {
-    if (!hasExactKeys(row, OBSERVED_CANDLE_KEYS) || !["assetId", "currency", "unit", "timezone"].every(key => row[key] === asset[key as keyof typeof asset]) || row.interval !== "1d" || row.adjustmentBasis !== "unknown"
-      || row.volume !== null || row.volumeUnit !== "not_available" || row.sourceAsOf !== null || row.timeProvenance !== "provider_naive_calendar_label" || !isValidObservedSource(row.source)
-      || !validObservedDate(row.tradingDate) || row.tradingDate < range.from || row.tradingDate > range.to || row.tradingDate <= previous
-      || typeof row.providerTimeLabel !== "string" || row.providerTimeLabel.length > 26 || !isValidProviderClock(row.providerTimeLabel) || row.providerTimeLabel.slice(0, 10) !== row.tradingDate || !isValidCollectedTimestamp(row.collectedAt)
-      || ![row.barId, row.contentDigest].every(hash => typeof hash === "string" && /^[a-f0-9]{64}$(?![\s\S])/.test(hash)) || !isPositiveCanonicalDecimal(row.open) || !isPositiveCanonicalDecimal(row.high) || !isPositiveCanonicalDecimal(row.low) || !isPositiveCanonicalDecimal(row.close)) return false;
-    if (compareDecimal(row.low, row.open) > 0 || compareDecimal(row.low, row.close) > 0 || compareDecimal(row.high, row.open) < 0 || compareDecimal(row.high, row.close) < 0) return false;
+    if (!isValidObservedCandleRow(row, asset) || row.tradingDate < range.from || row.tradingDate > range.to || row.tradingDate <= previous) return false;
     previous = row.tradingDate;
   }
   return candles.length ? matchesExactFields(meta.returnedRange, { from: candles[0].tradingDate, to: candles.at(-1).tradingDate }) : meta.returnedRange === null;
+}
+
+/** Validates a batch latest observed candle response against the requested equity symbols. */
+export function isObservedLatestBatch(value: unknown, symbols: readonly string[], registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY): value is ObservedLatestBatch {
+  if (symbols.length < 1 || symbols.length > 33 || new Set(symbols).size !== symbols.length) return false;
+  const profiles = symbols.map(symbol => equityProfile(symbol, registry));
+  if (profiles.some(profileItem => !profileItem)) return false;
+  if (!hasExactKeys(value, ["data", "meta"]) || !hasExactKeys(value.data, ["dataset", "items"])
+    || !hasExactKeys(value.meta, ["status", "provider", "interval", "requestedSymbols", "sourceAsOf", "freshness", "completeness", "selectionSemantics"])) return false;
+  const { data, meta } = value;
+  if (meta.provider !== "KBS" || meta.interval !== "1d" || meta.sourceAsOf !== null || meta.freshness !== "unknown"
+    || meta.completeness !== "unknown" || meta.selectionSemantics !== "per_symbol_max_stored_trading_date") return false;
+  const requestedSymbols = meta.requestedSymbols;
+  if (!Array.isArray(requestedSymbols) || requestedSymbols.length !== symbols.length || !symbols.every((symbol, index) => requestedSymbols[index] === symbol)) return false;
+  if (!Array.isArray(data.items) || data.items.length !== symbols.length) return false;
+  let hasAsset = false;
+  let hasCandle = false;
+  for (let index = 0; index < symbols.length; index++) {
+    const item = data.items[index];
+    const symbol = symbols[index]!;
+    const expectedAsset = observedEquityAsset(profiles[index]!);
+    if (!hasExactKeys(item, ["symbol", "asset", "candle"]) || item.symbol !== symbol) return false;
+    if (item.asset === null) {
+      if (item.candle !== null) return false;
+      continue;
+    }
+    if (!matchesExactFields(item.asset, expectedAsset)) return false;
+    hasAsset = true;
+    if (item.candle !== null) {
+      if (!isValidObservedCandleRow(item.candle, expectedAsset)) return false;
+      hasCandle = true;
+    }
+  }
+  if (hasAsset ? !matchesExactFields(data.dataset, OBSERVED_DATASET as unknown as Record<string, unknown>) : data.dataset !== null) return false;
+  return meta.status === (hasCandle ? "available" : "no_data");
+}
+
+/** Fetches and validates the latest stored observed candle for a batch of registered equity symbols. */
+export async function fetchObservedLatestBatch(
+  symbols: readonly string[],
+  signal: AbortSignal,
+  request: typeof fetch = fetch,
+  timeoutMs = 10_000,
+  registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY,
+): Promise<ObservedLatestBatch> {
+  if (symbols.length < 1 || symbols.length > 33 || new Set(symbols).size !== symbols.length || symbols.some(symbol => !equityProfile(symbol, registry))) {
+    throw new ObservedError("invalid");
+  }
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), timeoutMs);
+  try {
+    const response = await request(`/api/observed/assets/latest?symbols=${encodeURIComponent(symbols.join(","))}`, {
+      signal: AbortSignal.any([signal, timeout.signal]),
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (response.status === 400) throw new ObservedError("invalid");
+    if (response.status === 404) throw new ObservedError("missing");
+    if (!response.ok) throw new ObservedError("unavailable");
+    let body: unknown;
+    try { body = await response.json(); } catch { throw new ObservedError("response"); }
+    if (!isObservedLatestBatch(body, symbols, registry)) throw new ObservedError("response");
+    return body;
+  } catch (error) {
+    if (signal.aborted) throw error;
+    if (timeout.signal.aborted) throw new ObservedError("timeout");
+    if (error instanceof ObservedError) throw error;
+    throw new ObservedError("network");
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function observedChart(candles: ObservedCandle[], width = 720) {

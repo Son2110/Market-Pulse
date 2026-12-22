@@ -64,7 +64,12 @@ test("collection status reuses bounded indexed selection and deduplicates the pr
   const data = stored(); let calls = 0; let withDelivery = true;
   const db = { collection(name: string) {
     if (name === "observed_assets") return { findOne: async (filter: unknown, options: unknown) => {
-      assert.deepEqual(filter, { _id: "VN:HOSE:FPT" }); assert.deepEqual(options, { projection: observedAssetProjection, maxTimeMS: 321 }); return data.asset;
+      const opts = options as { projection?: unknown; maxTimeMS?: number; timeoutMS?: number };
+      assert.deepEqual(filter, { _id: "VN:HOSE:FPT" });
+      assert.deepEqual(opts.projection, observedAssetProjection);
+      assert(Number.isInteger(opts.maxTimeMS) && opts.maxTimeMS! > 0 && opts.maxTimeMS! <= 321);
+      assert.equal(opts.timeoutMS, opts.maxTimeMS);
+      return data.asset;
     } };
     return { find(filter: unknown, options: unknown) {
       if (name === "ingestion_deliveries") {
@@ -74,8 +79,13 @@ test("collection status reuses bounded indexed selection and deduplicates the pr
       }
       assert.equal(name, "observed_candles_latest");
       assert.deepEqual(filter, { "record.assetId": "VN:HOSE:FPT", "record.tradingDate": { $gte: range.from, $lte: range.to }, "record.source.provider": "KBS", "record.interval": "1d", "record.adjustmentBasis": "unknown" });
-      assert.deepEqual(options, { projection: withDelivery ? { ...observedCandleProjection, deliveryId: 1 } : observedCandleProjection, maxTimeMS: 321 });
-      return { sort: (sort: unknown) => { assert.deepEqual(sort, { "record.tradingDate": 1 }); return { limit: (limit: number) => { assert.equal(limit, 33); return { toArray: async () => data.rows }; } }; } };
+      const opts = options as { projection?: unknown; maxTimeMS?: number; timeoutMS?: number; timeoutMode?: string; hint?: string };
+      assert.deepEqual(opts.projection, withDelivery ? { ...observedCandleProjection, deliveryId: 1 } : observedCandleProjection);
+      assert.equal(opts.hint, "asset_daily_history");
+      assert.equal(opts.timeoutMode, "cursorLifetime");
+      assert(Number.isInteger(opts.maxTimeMS) && opts.maxTimeMS! > 0 && opts.maxTimeMS! <= 321);
+      assert.equal(opts.timeoutMS, opts.maxTimeMS);
+      return { sort: (sort: unknown) => { assert.deepEqual(sort, { "record.tradingDate": 1 }); return { limit: (limit: number) => { assert.equal(limit, 33); return { toArray: async () => data.rows, close: async () => undefined }; } }; } };
     } };
   } } as unknown as Db;
   const service = new ObservedHistoryService(db, 321);
