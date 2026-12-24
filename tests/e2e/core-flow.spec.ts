@@ -239,6 +239,15 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
     await route.fulfill({ json: { data: { ...data, candles }, meta: { status: candles.length ? "available" : "no_data", provider: "KBS", interval: "1d", requestedRange,
       returnedRange: candles.length ? { from: range.to, to: range.to } : null, sourceAsOf: null, completeness: "unknown", selectionSemantics: "per_bar_max_collected_at_utc_microseconds_then_content_digest" } } });
   });
+  const fptAsset = { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" };
+  const fptCandle = { ...candle, assetId: fptAsset.assetId, currency: "VND", unit: "VND", adjustmentBasis: "unknown", open: "100000.5", high: "110000", low: "90000", close: "101000.123456789123456789" };
+  let basketFails = true; let basketCalls = 0;
+  await page.route("**/api/observed/assets/latest?*", async route => {
+    basketCalls++; if (basketFails) { await route.fulfill({ status: 503, json: { error: "observed_latest_unavailable" } }); return; }
+    const symbols = (new URL(route.request().url()).searchParams.get("symbols") ?? "").split(",");
+    await route.fulfill({ json: { data: { dataset: data.dataset, items: symbols.map(symbol => symbol === "FPT" ? { symbol, asset: fptAsset, candle: fptCandle } : { symbol, asset: null, candle: null }) },
+      meta: { status: "available", provider: "KBS", interval: "1d", requestedSymbols: symbols, sourceAsOf: null, freshness: "unknown", completeness: "unknown", selectionSemantics: "per_symbol_max_stored_trading_date" } } });
+  });
   await page.goto("/market");
   const observedTab = page.getByRole("navigation", { name: "Nguồn dữ liệu tổng quan", exact: true }).getByRole("link", { name: "Dữ liệu đã lưu · KBS", exact: true });
   await expect(observedTab).toHaveAttribute("href", "/market?source=observed&window=latest");
@@ -261,7 +270,18 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
   await expect(page.getByRole("heading", { name: "Mức đóng cửa cuối khoảng có dữ liệu", exact: true })).toBeVisible();
   await expect(fromInput).toBeEnabled(); await expect(toInput).toBeEnabled(); await expect(rangeSubmit).toBeEnabled();
   await expect(fromInput).toHaveValue(range.from); await expect(toInput).toHaveValue(range.to);
-  await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(1); await expect(page.getByRole("table")).toContainText(candle.close);
+  const indexTable = page.getByRole("table", { name: /Mức đóng cửa VN-Index chính xác theo ngày/ });
+  await expect(indexTable.locator("tbody tr")).toHaveCount(1); await expect(indexTable).toContainText(candle.close);
+  await expect(page.getByRole("img", { name: /Mức đóng cửa VN-Index đã lưu theo ngày, biểu đồ xấp xỉ/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Chưa thể đọc snapshot VN30", exact: true })).toBeVisible();
+  basketFails = false; await page.getByRole("button", { name: "Thử lại bảng VN30", exact: true }).click();
+  const basketTable = page.getByRole("table", { name: /Giá đóng cửa đã lưu mới nhất của rổ VN30/ });
+  await expect(page.getByText("Đã có dữ liệu lưu: 1/30 mã", { exact: true })).toBeVisible();
+  await expect(basketTable.locator("tbody tr")).toHaveCount(30); await expect(basketTable.locator("tbody tr").first()).toContainText("FPT");
+  await expect(basketTable.locator("tbody tr").first()).toContainText(fptCandle.close); await expect(basketTable).toContainText("Chưa thu thập dữ liệu");
+  await expect(basketTable.getByRole("link", { name: "FPT", exact: true })).toHaveAttribute("href", "/stocks/FPT?source=observed&window=latest&searchSource=observed");
+  const callsBeforeFilter = basketCalls; expect(callsBeforeFilter).toBeGreaterThanOrEqual(2);
+  await page.getByRole("button", { name: /^Đã có dữ liệu \(1\)$/ }).click(); await expect(basketTable.locator("tbody tr")).toHaveCount(1); expect(basketCalls).toBe(callsBeforeFilter);
   await expect(page.getByRole("complementary", { name: "Nguồn & phạm vi", exact: true })).toContainText("04/10/2026 – 02/11/2026");
   await expect(page.getByRole("navigation", { name: "Điều hướng chính", exact: true }).getByRole("link", { name: "Tra cứu cổ phiếu", exact: true })).toHaveAttribute("href", "/?source=observed");
   await expect(page.getByRole("link", { name: /Mở trang tra cứu/ })).toHaveAttribute("href", "/?source=observed");
@@ -269,7 +289,7 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
   historyFails = true; await page.reload();
   await expect(page.getByRole("heading", { name: "Chưa thể đọc dữ liệu VN-Index đã lưu", exact: true })).toBeVisible();
   const beforeHistoryRetry = windowCalls; historyFails = false; await page.getByRole("button", { name: "Thử lại", exact: true }).click();
-  await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(1); expect(windowCalls).toBe(beforeHistoryRetry);
+  await expect(indexTable.locator("tbody tr")).toHaveCount(1); expect(windowCalls).toBe(beforeHistoryRetry);
   await page.getByLabel("Từ ngày", { exact: true }).fill("2026-01-01"); await page.getByLabel("Đến ngày", { exact: true }).fill("2026-01-02");
   await page.getByRole("button", { name: "Xem dữ liệu", exact: true }).click(); await expect(page).toHaveURL(/\/market\?source=observed&from=2026-01-01&to=2026-01-02$/);
   await expect(page.getByRole("heading", { name: "Không có quan sát trong khoảng đã chọn", exact: true })).toBeVisible();
@@ -277,7 +297,7 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
   const beforeEmpty = historyCalls; discovery = "empty"; await page.getByRole("link", { name: "Xem khoảng đã lưu mới nhất", exact: true }).click();
   await expect(page).toHaveURL(/\/market\?source=observed&window=latest$/);
   await expect(page.getByRole("heading", { name: "Chưa có quan sát VN-Index đã lưu", exact: true })).toBeVisible(); expect(historyCalls).toBe(beforeEmpty);
-  await expect(page.getByLabel("Từ ngày", { exact: true })).toHaveValue(""); await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(page.getByLabel("Từ ngày", { exact: true })).toHaveValue(""); await expect(indexTable).toHaveCount(0);
   discovery = "malformed"; await page.getByRole("button", { name: "Thử lại khoảng mới nhất", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Chưa thể xác định khoảng VN-Index đã lưu mới nhất", exact: true })).toBeVisible(); expect(historyCalls).toBe(beforeEmpty); expect(fixtureCalls).toBe(0);
   await noOverflow(page);

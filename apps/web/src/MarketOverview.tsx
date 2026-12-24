@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import ObservedMarketOverview, { OverviewSourceLinks } from "./ObservedMarketOverview.js";
 import { overviewMode } from "./observed-market-overview.js";
 import SiteHeader from "./SiteHeader.js";
+import { FixtureIndexChart } from "./IndexCharts.js";
 import { fetchIndexHistory, indexClosingSummary, indexErrorMessage, type IndexHistoryResponse } from "./market-overview.js";
 
 const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
@@ -86,7 +87,7 @@ function FixtureMarketOverview() {
       <div aria-busy={state.status === "loading"}>
         {state.status === "loading" ? <section className="state-panel overview-state"><span className="state-icon loading-icon" aria-hidden="true">↗</span><h2>Đang tải VN-Index…</h2><p>Đang đọc các quan sát ngày và thông tin nguồn.</p></section>
           : state.status === "error" ? <section className="state-panel error-panel overview-state" role="alert"><h2>Chưa thể tải VN-Index</h2><p>{state.message}</p><button className="secondary-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Thử lại</button></section>
-            : response && <div className="overview-workspace"><div className="overview-main-column">{response.data.candles.length ? <><IndexSummary response={response} /><IndexObservations response={response} /></> : <section className="detail-card state-panel overview-state"><h2>Chưa có dữ liệu ngày</h2><p>VN-Index đã được nhận diện, nhưng chưa có quan sát trong kết quả. Chưa có mức đóng cửa hay thay đổi để hiển thị.</p><button className="secondary-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Tải lại</button></section>}</div><IndexSource response={response} /></div>}
+            : response && <div className="overview-workspace"><div className="overview-main-column">{response.data.candles.length ? <><IndexSummary response={response} /><FixtureIndexChart candles={response.data.candles} /><IndexObservations response={response} /></> : <section className="detail-card state-panel overview-state"><h2>Chưa có dữ liệu ngày</h2><p>VN-Index đã được nhận diện, nhưng chưa có quan sát trong kết quả. Chưa có mức đóng cửa hay thay đổi để hiển thị.</p><button className="secondary-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Tải lại</button></section>}</div><IndexSource response={response} /></div>}
       </div>
       <section className="detail-card overview-search-card" aria-labelledby="search-link-heading"><div><p className="eyebrow">Điều hướng tra cứu</p><h2 id="search-link-heading">Tra cứu cổ phiếu</h2><p className="small muted">Tìm kiếm và mở chi tiết từng doanh nghiệp trong danh mục 10 mã demo.</p></div><a className="detail-link" href="/">Mở trang tra cứu <span aria-hidden="true">→</span></a></section>
     </main>

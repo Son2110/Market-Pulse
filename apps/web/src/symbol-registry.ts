@@ -29,6 +29,11 @@ export const REGISTERED_EQUITY_SYMBOLS: readonly string[] = Object.freeze(
   REGISTERED_SYMBOLS.filter(item => item.assetType === "equity").map(item => item.symbol),
 );
 
+/** VN30 hot-basket equities in registry order; the VNINDEX index entry is excluded. */
+export const HOT_BASKET_EQUITY_SYMBOLS: readonly string[] = Object.freeze(
+  REGISTERED_SYMBOLS.filter(item => item.assetType === "equity" && item.hotBasket === true).map(item => item.symbol),
+);
+
 /** Look up an already-normalized upper-case symbol; unregistered symbols return null. */
 export function symbolProfile(symbol: string, registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY): SymbolProfile | null {
   return registry.profile(symbol);
