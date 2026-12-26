@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { detailHref, fetchObservedLatestBatch, formatObservedVolume, observedCloseChange, observedErrorMessage, type ObservedLatestBatch } from "./observed-detail.js";
 import { hotBasketRows, type HotBasketFilter } from "./observed-hot-basket.js";
 import { HOT_BASKET_EQUITY_SYMBOLS } from "./symbol-registry.js";
@@ -35,7 +36,7 @@ export default function ObservedHotBasket() {
           <tbody>{view.rows.map(row => {
             const delta = row.candle && row.previousCandle ? observedCloseChange(row.candle.close, row.previousCandle.close) : null;
             const changeClass = delta?.direction === "up" ? "price-up" : delta?.direction === "down" ? "price-down" : "muted";
-            return <tr key={row.symbol}><th scope="row"><a href={detailHref(row.symbol, "observed", null, undefined, "observed")}>{row.symbol}</a></th><td>{row.exchange}</td>
+            return <tr key={row.symbol}><th scope="row"><Link to={detailHref(row.symbol, "observed", null, undefined, "observed")}>{row.symbol}</Link></th><td>{row.exchange}</td>
               {row.candle ? <><td className="observed-exact-price">{row.candle.close}</td><td>{delta && row.previousCandle ? <><span className={changeClass}>{delta.change} VND ({delta.changePercent}%)</span><br /><span className="small muted">so với {date(row.previousCandle.tradingDate)}</span></> : <span className="small muted">Chưa đủ quan sát</span>}</td><td>{formatObservedVolume(row.candle.volume, row.candle.volumeUnit)}</td><td>{date(row.candle.tradingDate)}</td><td>{row.candle.providerTimeLabel}</td><td>{row.candle.collectedAt}</td></> : <td colSpan={6}>Chưa thu thập dữ liệu</td>}</tr>;
           })}</tbody>
         </table>

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import SiteHeader from "./SiteHeader.js";
-import { searchHref } from "./stock-search.js";
+import { DEFAULT_MARKET_SOURCE } from "./market-source.js";
+import { searchHref, searchRootHref } from "./stock-search.js";
 import ObservedCollectionStatus from "./ObservedCollectionStatus.js";
 import "./observed-detail.css";
 import { detailHref as buildDetailHref, formatObservedVolume, observedCloseChange, searchReturnHref, validatedSearchSource, fetchObservedHistory, fetchObservedLatestWindow, observedChart, ObservedError, observedErrorMessage, sampleRange, validatedSearch, type DetailMode, type ObservedCandle, type ObservedHistory, type ObservedLatestWindow } from "./observed-detail.js";
@@ -8,15 +10,14 @@ import { overviewHref } from "./observed-market-overview.js";
 import { equityProfile } from "./symbol-registry.js";
 import { watchlistHref } from "./watchlist-session.js";
 
-const detailHref = (symbol: string, source: "fixture" | "observed", search: string | null) =>
-  buildDetailHref(symbol, source, search, undefined, validatedSearchSource(window.location.search));
-const sampleHref = (symbol: string, search: string | null) => buildDetailHref(symbol, "observed", search, sampleRange, validatedSearchSource(window.location.search));
 const date = (value: string) => value.split("-").reverse().join("/");
 /** Renders source navigation tabs between fixture and observed stock detail views. */
 export function DetailSourceLinks({ symbol, selected, search }: { symbol: string; selected: "fixture" | "observed"; search: string | null }) {
+  const location = useLocation();
+  const origin = validatedSearchSource(location.search);
   return <nav className="observed-source-tabs" aria-label="Nguồn dữ liệu chi tiết">
-    <a href={detailHref(symbol, "fixture", search)} aria-current={selected === "fixture" ? "page" : undefined}>Dữ liệu minh họa</a>
-    {equityProfile(symbol) && <a href={detailHref(symbol, "observed", search)} aria-current={selected === "observed" ? "page" : undefined}>Dữ liệu đã lưu · KBS</a>}
+    <Link to={buildDetailHref(symbol, "fixture", search, undefined, origin)} aria-current={selected === "fixture" ? "page" : undefined}>Dữ liệu minh họa</Link>
+    {equityProfile(symbol) && <Link to={buildDetailHref(symbol, "observed", search, undefined, origin)} aria-current={selected === "observed" ? "page" : undefined}>Dữ liệu đã lưu · KBS</Link>}
   </nav>;
 }
 
@@ -85,10 +86,15 @@ type State = { status: "loading" } | { status: "loaded"; response: ObservedHisto
 type WindowState = { status: "loading" } | { status: "loaded"; response: ObservedLatestWindow } | { status: "error"; message: string };
 /** Renders the observed stock detail view for a registered equity symbol. */
 export default function ObservedStockDetail({ symbol, mode }: { symbol: string | null; mode: Exclude<DetailMode, { kind: "fixture" }> }) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [state, setState] = useState<State>({ status: "loading" }); const [attempt, setAttempt] = useState(0); const requestId = useRef(0);
   const [windowState, setWindowState] = useState<WindowState>({ status: "loading" }); const [windowAttempt, setWindowAttempt] = useState(0);
-  const parameters = new URLSearchParams(window.location.search); const search = validatedSearch(window.location.search);
-  const backHref = searchReturnHref(window.location.search);
+  const parameters = new URLSearchParams(location.search); const search = validatedSearch(location.search);
+  const searchOrigin = validatedSearchSource(location.search);
+  const backHref = searchReturnHref(location.search);
+  const detailHref = (sym: string, source: "fixture" | "observed", q: string | null) => buildDetailHref(sym, source, q, undefined, searchOrigin);
+  const sampleHref = (sym: string, q: string | null) => buildDetailHref(sym, "observed", q, sampleRange, searchOrigin);
   const profile = symbol ? equityProfile(symbol) : null;
   const latestMode = mode.kind === "latest";
   const windowLoading = latestMode && windowState.status === "loading";
@@ -123,16 +129,22 @@ export default function ObservedStockDetail({ symbol, mode }: { symbol: string |
   const closeChange = latest && previous ? observedCloseChange(latest.close, previous.close) : null;
   const changeClass = closeChange?.direction === "up" ? "price-up" : closeChange?.direction === "down" ? "price-down" : "muted";
   return <>
-    <a className="skip-link" href="#main">Đến nội dung chi tiết</a><SiteHeader marketHref={overviewHref("observed")} searchHref={search ? searchHref(search, "observed") : "/?source=observed"} watchlistHref={watchlistHref("observed")} accountHref="/account?source=observed" />
+    <a className="skip-link" href="#main">Đến nội dung chi tiết</a><SiteHeader marketHref={overviewHref("observed")} searchHref={search ? searchHref(search, "observed") : searchRootHref("observed")} watchlistHref={watchlistHref("observed")} accountHref="/account?source=observed" />
     <main id="main" className="page detail-page observed-detail">
-      <a className="back-link" href={backHref}>← Quay lại tìm kiếm</a>
+      <Link className="back-link" to={backHref}>← Quay lại tìm kiếm</Link>
       <div className="demo-notice detail-notice"><span aria-hidden="true">ⓘ</span><div><strong>Dữ liệu đã lưu · KBS · Không phải giá hiện tại</strong><p>Độ mới, thời điểm quan sát từ nguồn và lịch phiên chưa xác minh. Thông tin phục vụ nghiên cứu.</p></div></div>
       <section className="detail-card observed-heading" aria-labelledby="observed-heading"><p className="asset-line"><span className="symbol-tag">{symbol ?? "—"}</span><span className="small muted">{profile ? `${profile.exchange} · Cổ phiếu · ${profile.unit}` : "Mã ngoài phạm vi dữ liệu đã lưu"}</span></p><h1 id="observed-heading">{profile ? `Cổ phiếu ${profile.symbol}` : "Chi tiết dữ liệu đã lưu"}</h1><DetailSourceLinks symbol={symbol ?? "FPT"} selected="observed" search={search} /></section>
       {profile && <section className="detail-card observed-range-card" aria-labelledby="observed-range-heading"><h2 id="observed-range-heading">Khoảng ngày đã chọn</h2>
-        <form method="get" action={`/stocks/${encodeURIComponent(profile.symbol)}`} className="observed-range-form"><input type="hidden" name="source" value="observed" />{validatedSearchSource(window.location.search) === "observed" && <input type="hidden" name="searchSource" value="observed" />}{search && <input type="hidden" name="search" value={search} />}
+        <form action={`/stocks/${encodeURIComponent(profile.symbol)}`} className="observed-range-form" onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const nextFrom = String(data.get("from") ?? "");
+          const nextTo = String(data.get("to") ?? "");
+          void navigate(buildDetailHref(profile.symbol, "observed", search, { from: nextFrom, to: nextTo }, searchOrigin));
+        }}><input type="hidden" name="source" value="observed" />{(searchOrigin === "observed" || DEFAULT_MARKET_SOURCE === "observed") && <input type="hidden" name="searchSource" value={searchOrigin} />}{search && <input type="hidden" name="search" value={search} />}
           <label htmlFor="observed-from">Từ ngày<input key={`from:${from}`} id="observed-from" type="date" name="from" required defaultValue={from} disabled={windowLoading} aria-describedby="observed-range-help" /></label>
           <label htmlFor="observed-to">Đến ngày<input key={`to:${to}`} id="observed-to" type="date" name="to" required defaultValue={to} disabled={windowLoading} aria-describedby="observed-range-help" /></label><button className="primary-button" type="submit" disabled={windowLoading}>Xem dữ liệu</button>
-        </form><p id="observed-range-help" className="small muted">Bao gồm hai ngày đầu/cuối; chênh lệch tối đa 31 ngày (32 ngày lịch). <a href={sampleHref(profile.symbol, search)}>Khoảng mẫu 28/09–07/10/2026</a> · Không phải khoảng mới nhất. <a href={detailHref(profile.symbol, "observed", search)}>Xem khoảng đã lưu mới nhất</a></p>
+        </form><p id="observed-range-help" className="small muted">Bao gồm hai ngày đầu/cuối; chênh lệch tối đa 31 ngày (32 ngày lịch). <Link to={sampleHref(profile.symbol, search)}>Khoảng mẫu 28/09–07/10/2026</Link> · Không phải khoảng mới nhất. <Link to={detailHref(profile.symbol, "observed", search)}>Xem khoảng đã lưu mới nhất</Link></p>
         {latestMode && <p className="small muted">Chế độ khoảng đã lưu mới nhất: tối đa 30 ngày lịch, kết thúc ở ngày có quan sát đã lưu lớn nhất. Không phải 30 phiên; không xác nhận giá hiện tại, độ mới hoặc độ đầy đủ.{resolvedRange && ` Khoảng yêu cầu: ${date(resolvedRange.from)} – ${date(resolvedRange.to)}.`}</p>}
       </section>}
       {valid && profile && <ObservedCollectionStatus key={`${profile.symbol}:${from}:${to}`} symbol={profile.symbol} range={{ from, to }} />}
@@ -144,7 +156,7 @@ export default function ObservedStockDetail({ symbol, mode }: { symbol: string |
           : state.status === "loading" ? <section className="state-panel detail-state" role="status"><span className="state-icon loading-icon" aria-hidden="true">↗</span><h2>Đang tải dữ liệu đã lưu…</h2><p>Đang đọc các quan sát trong khoảng ngày đã chọn.</p></section>
             : response && <>
               {latest && <section className="detail-card observed-price" aria-labelledby="observed-price-heading"><div className="price-hero-top"><div><h2 id="observed-price-heading">Giá đóng cửa cuối khoảng có dữ liệu</h2><p className="small muted">{date(latest.tradingDate)} · Không phải giá hiện tại</p><p className="price-value observed-exact-price">{latest.close}<span> VND</span></p></div>{closeChange && previous ? <div><p className={`price-change ${changeClass}`}>{closeChange.change} VND ({closeChange.changePercent}%)</p><p className="small muted">So với quan sát liền trước {date(previous.tradingDate)} · điều chỉnh tổng lợi nhuận (KBS) · lịch phiên chưa xác minh.</p></div> : <p className="small muted">Chưa đủ quan sát trong khoảng để tính thay đổi · lịch phiên chưa xác minh.</p>}</div><dl className="ohlcv-grid">{[["Mở cửa", latest.open], ["Cao nhất", latest.high], ["Thấp nhất", latest.low], ["Khối lượng", formatObservedVolume(latest.volume, latest.volumeUnit, true)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="observed-exact-price">{value}{label !== "Khối lượng" && <span> VND</span>}</dd></div>)}</dl></section>}
-              <div className="detail-workspace"><div className="detail-main-column">{latest ? <><ObservedChart candles={response.data.candles} /><ObservedTable candles={response.data.candles} /></> : <section className="detail-card state-panel" role="status"><h2>Không có quan sát trong khoảng đã chọn</h2><p>Không có giá hoặc biểu đồ để hiển thị. Độ đầy đủ và lịch phiên chưa xác minh.</p><a className="detail-link" href={sampleHref(profile?.symbol ?? "FPT", search)}>Xem khoảng mẫu 28/09–07/10/2026 →</a></section>}</div><ObservedSource response={response} /></div>
+              <div className="detail-workspace"><div className="detail-main-column">{latest ? <><ObservedChart candles={response.data.candles} /><ObservedTable candles={response.data.candles} /></> : <section className="detail-card state-panel" role="status"><h2>Không có quan sát trong khoảng đã chọn</h2><p>Không có giá hoặc biểu đồ để hiển thị. Độ đầy đủ và lịch phiên chưa xác minh.</p><Link className="detail-link" to={sampleHref(profile?.symbol ?? "FPT", search)}>Xem khoảng mẫu 28/09–07/10/2026 →</Link></section>}</div><ObservedSource response={response} /></div>
             </>}
       </div>
     </main><footer className="site-footer"><div><span className="footer-brand">MarketPulse VN</span><p>Thông tin chỉ phục vụ nghiên cứu, không phải lời khuyên đầu tư.</p></div></footer>

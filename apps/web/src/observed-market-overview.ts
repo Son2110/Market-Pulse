@@ -17,24 +17,30 @@ import {
   isValidProviderClock,
   matchesExactFields,
 } from "@marketpulse/contracts/validation";
+import { DEFAULT_MARKET_SOURCE, type MarketSource } from "./market-source.js";
 import { sampleRange } from "./observed-detail.js";
 
 export type { ObservedIndexCandle, ObservedIndexHistory, ObservedIndexLatestWindow };
 
 export type OverviewMode = { kind: "fixture" } | { kind: "observed"; range: ObservedRange } | { kind: "latest" } | { kind: "invalid"; message: string };
-export function overviewMode(search: string): OverviewMode {
+/** Resolves the market overview mode from URL query parameters, falling back to defaultSource. */
+export function overviewMode(search: string, defaultSource: MarketSource = DEFAULT_MARKET_SOURCE): OverviewMode {
   const parameters = new URLSearchParams(search);
   const invalid: OverviewMode = { kind: "invalid", message: "Nguồn hoặc khoảng ngày không hợp lệ. Chọn một nguồn và hai ngày hợp lệ, chênh lệch tối đa 31 ngày (32 ngày lịch)." };
   if ([...parameters.keys()].some(key => !["source", "from", "to", "window"].includes(key) || parameters.getAll(key).length !== 1)) return invalid;
   const source = parameters.get("source");
-  if (source === null || source === "fixture") return parameters.has("from") || parameters.has("to") || parameters.has("window") ? invalid : { kind: "fixture" };
-  if (source !== "observed") return invalid;
+  if (source === "fixture" || (source === null && defaultSource === "fixture")) {
+    return parameters.has("from") || parameters.has("to") || parameters.has("window") ? invalid : { kind: "fixture" };
+  }
+  if (source !== null && source !== "observed") return invalid;
   if (parameters.has("window")) return parameters.get("window") === "latest" && !parameters.has("from") && !parameters.has("to") ? { kind: "latest" } : invalid;
+  if (source === null && !parameters.has("from") && !parameters.has("to")) return { kind: "latest" };
   const range = { from: parameters.get("from") ?? "", to: parameters.get("to") ?? "" };
   return validObservedRange(range) ? { kind: "observed", range } : invalid;
 }
-export function overviewHref(source: "fixture" | "observed", range?: ObservedRange): string {
-  if (source === "fixture") return "/market";
+/** Builds a market overview URL, preserving explicit source when overriding defaultSource. */
+export function overviewHref(source: "fixture" | "observed", range?: ObservedRange, defaultSource: MarketSource = DEFAULT_MARKET_SOURCE): string {
+  if (source === "fixture") return defaultSource === "observed" ? "/market?source=fixture" : "/market";
   return `/market?${new URLSearchParams(range ? { source, ...range } : { source, window: "latest" })}`;
 }
 

@@ -1,3 +1,5 @@
+import { DEFAULT_MARKET_SOURCE } from "./market-source.js";
+
 export interface SearchResult {
   asset: {
     assetId: string;
@@ -33,13 +35,21 @@ export interface ObservedSearchMeta {
   dataset: { mode: "observed"; label: "OBSERVED KBS DAILY CANDLES — FRESHNESS UNKNOWN"; freshness: "unknown"; sessionCalendar: "unverified" } | null;
   sourceAsOf: null; collectedAt: null; freshness: "unknown"; coverage: string[]; availability: "catalog_only"; assetOrigin: "stored_observed_asset";
 }
-export function searchSource(search: string): SearchSource | null {
+/** Resolves the search source from URL query parameters, falling back to defaultSource. */
+export function searchSource(search: string, defaultSource: SearchSource = DEFAULT_MARKET_SOURCE): SearchSource | null {
   const parameters = new URLSearchParams(search);
   const sources = parameters.getAll("source");
-  return sources.length === 0 ? "fixture" : sources.length === 1 && (sources[0] === "fixture" || sources[0] === "observed") ? sources[0] : null;
+  return sources.length === 0 ? defaultSource : sources.length === 1 && (sources[0] === "fixture" || sources[0] === "observed") ? sources[0] : null;
 }
-export function searchHref(query: string, source: SearchSource): string {
-  return `/?${source === "observed" ? "source=observed&" : ""}q=${encodeURIComponent(query)}`;
+/** Builds the search root URL, preserving an explicit source param when overriding defaultSource. */
+export function searchRootHref(source: SearchSource, defaultSource: SearchSource = DEFAULT_MARKET_SOURCE): string {
+  if (source === "observed") return "/?source=observed";
+  return defaultSource === "observed" ? "/?source=fixture" : "/";
+}
+/** Builds a search URL with query, preserving an explicit source param when overriding defaultSource. */
+export function searchHref(query: string, source: SearchSource, defaultSource: SearchSource = DEFAULT_MARKET_SOURCE): string {
+  const prefix = source === "observed" || defaultSource === "observed" ? `source=${source}&` : "";
+  return `/?${prefix}q=${encodeURIComponent(query)}`;
 }
 
 export function queryError(query: string): string | null {

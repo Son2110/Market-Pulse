@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import Watchlists, { isWatchlistsRoute } from "./Watchlists.js";
-import { errorMessage, fetchSearch, queryError, searchHref, searchSource, type SearchResponse, type SearchResult } from "./stock-search.js";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
+import Watchlists from "./Watchlists.js";
+import { DEFAULT_MARKET_SOURCE } from "./market-source.js";
+import { errorMessage, fetchSearch, queryError, searchHref, searchRootHref, searchSource, type SearchResponse, type SearchResult, type SearchSource } from "./stock-search.js";
 import { detailHref } from "./observed-detail.js";
 import { overviewHref } from "./observed-market-overview.js";
 import { watchlistHref } from "./watchlist-session.js";
 import StockDetail from "./StockDetail.js";
 import { stockRoute } from "./stock-detail.js";
 import MarketOverview from "./MarketOverview.js";
-import { isMarketRoute } from "./market-overview.js";
 import SiteHeader from "./SiteHeader.js";
 import Account from "./Account.js";
 import "./styles.css";
@@ -29,14 +30,15 @@ function assetExchange(asset: SearchResult["asset"]): string {
 }
 
 function CompanyReference({ company, response }: { company: SearchResult; response: SearchResponse }) {
+  const location = useLocation();
   const observed = response.meta.scope === "stored observed equities";
-  const query = new URLSearchParams(window.location.search).get("q") ?? company.asset.symbol;
+  const query = new URLSearchParams(location.search).get("q") ?? company.asset.symbol;
   const exchange = assetExchange(company.asset);
   return <aside className="company-panel" aria-labelledby="company-heading">
     <span className="symbol-tag">{company.asset.symbol}</span>
     <h2 id="company-heading">{company.companyName}</h2>
     <p className="muted">Cổ phiếu · {exchange}{observed && company.hasData !== undefined ? (company.hasData ? " · Đã có dữ liệu lưu" : " · Chưa thu thập dữ liệu") : ""}</p>
-    <a className="detail-link" href={observed ? detailHref(company.asset.symbol, "observed", query, undefined, "observed") : `/stocks/${encodeURIComponent(company.asset.symbol)}?search=${encodeURIComponent(query)}`}>Xem chi tiết & biểu đồ ngày →</a>
+    <Link className="detail-link" to={observed ? detailHref(company.asset.symbol, "observed", query, undefined, "observed") : detailHref(company.asset.symbol, "fixture", query)}>Xem chi tiết & biểu đồ ngày →</Link>
     <div className="panel-section">
       <h3>Thông tin tham chiếu</h3>
       <dl>
@@ -64,39 +66,49 @@ function CompanyReference({ company, response }: { company: SearchResult; respon
 }
 
 function SearchPage() {
-  const source = searchSource(window.location.search);
-  const committedQuery = new URLSearchParams(window.location.search).get("q") ?? "";
+  const location = useLocation();
+  const navigate = useNavigate();
+  const source = searchSource(location.search);
+  const committedQuery = new URLSearchParams(location.search).get("q") ?? "";
   const observed = source === "observed";
-  const [draft, setDraft] = useState(() => new URLSearchParams(window.location.search).get("q") ?? "");
+  const [draft, setDraft] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
   const [state, setState] = useState<SearchState>({ status: "initial" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const requestId = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const skipNextSearch = useRef<string | null>(null);
+  const currentSearchRef = useRef(location.search);
+  currentSearchRef.current = location.search;
 
-  useEffect(() => {
-    const query = new URLSearchParams(window.location.search).get("q");
-    if (source === null) setState({ status: "error", query: query ?? "", message: "Nguồn tìm kiếm chưa hợp lệ. Chọn một nguồn bên dưới.", retry: false });
-    else if (query !== null) void search(query);
-    return () => { requestId.current += 1; controller.current?.abort(); };
-  }, []);
-
-  async function search(query: string) {
+  const search = useCallback(async (query: string, activeSource: SearchSource | null, updateUrl = true) => {
     const id = ++requestId.current;
     controller.current?.abort();
     setSelectedId(null);
-    const invalid = source === null ? "Nguồn tìm kiếm chưa hợp lệ. Chọn một nguồn bên dưới." : queryError(query);
+    if (activeSource === null) {
+      setState({ status: "error", query, message: "Nguồn tìm kiếm chưa hợp lệ. Chọn một nguồn bên dưới.", retry: false });
+      input.current?.focus();
+      return;
+    }
+    const invalid = queryError(query);
     if (invalid) {
       setState({ status: "error", query, message: invalid, retry: false });
       input.current?.focus();
       return;
     }
     const next = new AbortController();
-    window.history.replaceState(null, "", searchHref(query, source ?? "fixture"));
+    if (updateUrl) {
+      const target = searchHref(query, activeSource);
+      const nextSearch = target.slice(target.indexOf("?"));
+      if (nextSearch !== currentSearchRef.current) {
+        skipNextSearch.current = nextSearch;
+        void navigate(target, { replace: true });
+      }
+    }
     controller.current = next;
     setState({ status: "loading", query });
     try {
-      const response = await fetchSearch(query, next.signal, fetch, 10_000, source ?? "fixture");
+      const response = await fetchSearch(query, next.signal, fetch, 10_000, activeSource);
       if (id !== requestId.current || next.signal.aborted) return;
       if (response.data.length === 0) setState({ status: "empty", query });
       else {
@@ -107,11 +119,41 @@ function SearchPage() {
       if (id !== requestId.current || next.signal.aborted) return;
       setState({ status: "error", query, message: errorMessage(error), retry: true });
     }
-  }
+  }, [navigate]);
+
+  // Abort in-flight requests only on unmount so a submit-triggered replace doesn't cancel itself.
+  useEffect(() => () => {
+    requestId.current += 1;
+    controller.current?.abort();
+  }, []);
+
+  useEffect(() => {
+    if (skipNextSearch.current === location.search) {
+      skipNextSearch.current = null;
+      return;
+    }
+    skipNextSearch.current = null;
+    const params = new URLSearchParams(location.search);
+    const query = params.get("q");
+    setDraft(query ?? "");
+    if (source === null) {
+      requestId.current += 1;
+      controller.current?.abort();
+      setSelectedId(null);
+      setState({ status: "error", query: query ?? "", message: "Nguồn tìm kiếm chưa hợp lệ. Chọn một nguồn bên dưới.", retry: false });
+    } else if (query !== null) {
+      void search(query, source, false);
+    } else {
+      requestId.current += 1;
+      controller.current?.abort();
+      setSelectedId(null);
+      setState({ status: "initial" });
+    }
+  }, [location.search, source, search]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void search(draft);
+    void search(draft, source);
   }
 
   const selected = state.status === "results" ? state.response.data.find((item) => item.asset.assetId === selectedId) : undefined;
@@ -123,22 +165,22 @@ function SearchPage() {
 
   return <>
     <a className="skip-link" href="#main">Đến nội dung tìm kiếm</a>
-    <SiteHeader active="search" marketHref={observed ? overviewHref("observed") : "/market"} searchHref={observed ? (committedQuery ? searchHref(committedQuery, "observed") : "/?source=observed") : "/"} watchlistHref={observed ? watchlistHref("observed") : "/watchlists"} accountHref={observed ? "/account?source=observed" : "/account"} />
+    <SiteHeader active="search" marketHref={observed ? overviewHref("observed") : overviewHref("fixture")} searchHref={observed ? (committedQuery ? searchHref(committedQuery, "observed") : searchRootHref("observed")) : searchRootHref("fixture")} watchlistHref={observed ? watchlistHref("observed") : watchlistHref("fixture")} accountHref={observed ? "/account?source=observed" : DEFAULT_MARKET_SOURCE === "observed" ? "/account?source=fixture" : "/account"} />
     <main id="main" className="page">
       <section className="search-hero" aria-labelledby="page-heading">
         <p className="eyebrow">Tra cứu doanh nghiệp</p>
         <h1 id="page-heading">Tìm doanh nghiệp bạn quan tâm</h1>
         <p className="intro">{observed ? "Tra cứu cổ phiếu trong danh mục tham chiếu observed và kiểm tra trạng thái dữ liệu đã lưu từ luồng KBS; danh mục tra cứu không đồng nghĩa toàn bộ mã đã thu thập dữ liệu hoặc có lịch sử giá." : "Tra cứu mã cổ phiếu hoặc tên công ty trong danh mục 10 mã demo."}</p>
         <nav className="observed-source-tabs" aria-label="Nguồn tìm kiếm">
-          <a href={committedQuery ? searchHref(committedQuery, "fixture") : "/"} aria-current={source === "fixture" ? "page" : undefined}>Dữ liệu minh họa</a>
-          <a href={committedQuery ? searchHref(committedQuery, "observed") : "/?source=observed"} aria-current={observed ? "page" : undefined}>Danh mục đã lưu · KBS</a>
+          <Link to={committedQuery ? searchHref(committedQuery, "fixture") : searchRootHref("fixture")} aria-current={source === "fixture" ? "page" : undefined}>Dữ liệu minh họa</Link>
+          <Link to={committedQuery ? searchHref(committedQuery, "observed") : searchRootHref("observed")} aria-current={observed ? "page" : undefined}>Danh mục đã lưu · KBS</Link>
         </nav>
         <form onSubmit={submit} className="search-form" noValidate>
           <label htmlFor="stock-query">Mã cổ phiếu hoặc tên doanh nghiệp</label>
           <div className="search-controls"><div className="input-wrap"><SearchIcon /><input ref={input} id="stock-query" name="q" type="search" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ví dụ: FPT, Vietcombank, Hòa Phát" aria-describedby="query-help search-status" aria-invalid={state.status === "error" && !state.retry} autoComplete="off" /></div><button className="primary-button" type="submit"><SearchIcon />Tìm kiếm</button></div>
           <p id="query-help" className="small muted">Tìm theo mã hoặc tên, có dấu hoặc không dấu. Tối đa 100 ký tự.</p>
         </form>
-        <div className="examples"><span>Thử tìm</span>{["FPT", "Vietcombank", "Hòa Phát"].map((query) => <button key={query} type="button" onClick={() => { setDraft(query); void search(query); }}>{query}</button>)}</div>
+        <div className="examples"><span>Thử tìm</span>{["FPT", "Vietcombank", "Hòa Phát"].map((query) => <button key={query} type="button" onClick={() => { setDraft(query); void search(query, source); }}>{query}</button>)}</div>
       </section>
 
       <div className="workspace">
@@ -160,7 +202,7 @@ function SearchPage() {
             <h3>{state.status === "initial" ? "Bắt đầu với một doanh nghiệp" : state.status === "loading" ? "Đang tìm doanh nghiệp…" : state.status === "empty" ? "Chưa tìm thấy kết quả" : "Chưa thể tìm kiếm"}</h3>
             <p>{statusText}</p>
             {state.status === "empty" && <p className="small muted">{observed ? "Chưa có cổ phiếu khớp truy vấn trong danh mục tham chiếu observed. Không tìm sang dữ liệu minh họa." : "Thử mã cổ phiếu hoặc tên khác. Danh mục demo chỉ gồm 10 mã."}</p>}
-            {state.status === "error" && state.retry && <button type="button" className="secondary-button" onClick={() => void search(state.query)}>Thử lại</button>}
+            {state.status === "error" && state.retry && <button type="button" className="secondary-button" onClick={() => void search(state.query, source)}>Thử lại</button>}
           </div>}
         </section>
         {selected && state.status === "results" ? <CompanyReference company={selected} response={state.response} /> : <aside className="company-panel company-placeholder"><span className="placeholder-symbol" aria-hidden="true">↗</span><h2>Thông tin doanh nghiệp</h2><p className="muted">{state.status === "loading" ? "Thông tin sẽ xuất hiện khi tìm kiếm hoàn tất." : "Tìm và chọn một doanh nghiệp để xem mã, sàn và nguồn tham khảo tại đây."}</p></aside>}
@@ -171,10 +213,28 @@ function SearchPage() {
   </>;
 }
 
-export default function App() {
-  if (isWatchlistsRoute(window.location.pathname)) return <Watchlists />;
-  if (window.location.pathname === "/account" || window.location.pathname === "/account/") return <Account source={searchSource(window.location.search) ?? "fixture"} />;
-  if (isMarketRoute(window.location.pathname)) return <MarketOverview />;
-  const route = stockRoute(window.location.pathname);
+function AccountRoute() {
+  const location = useLocation();
+  return <Account source={searchSource(location.search) ?? DEFAULT_MARKET_SOURCE} />;
+}
+
+function StockRoutePage() {
+  const location = useLocation();
+  const route = stockRoute(location.pathname);
   return route.kind === "search" ? <SearchPage /> : <StockDetail symbol={route.kind === "detail" ? route.symbol : null} />;
+}
+
+export default function App() {
+  return <Routes>
+    <Route path="/" element={<SearchPage />} />
+    <Route path="/market" element={<MarketOverview />} />
+    <Route path="/market/" element={<MarketOverview />} />
+    <Route path="/watchlists" element={<Watchlists />} />
+    <Route path="/watchlists/" element={<Watchlists />} />
+    <Route path="/account" element={<AccountRoute />} />
+    <Route path="/account/" element={<AccountRoute />} />
+    <Route path="/stocks/:symbol" element={<StockRoutePage />} />
+    <Route path="/stocks/:symbol/" element={<StockRoutePage />} />
+    <Route path="*" element={<StockDetail symbol={null} />} />
+  </Routes>;
 }

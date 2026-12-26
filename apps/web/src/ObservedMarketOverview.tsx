@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import SiteHeader from "./SiteHeader.js";
 import { ObservedIndexChart } from "./IndexCharts.js";
 import ObservedHotBasket from "./ObservedHotBasket.js";
 import { sampleRange } from "./observed-detail.js";
 import { fetchObservedIndexHistory, fetchObservedIndexLatestWindow, ObservedIndexError, observedIndexErrorMessage, overviewHref, type ObservedIndexHistory, type ObservedIndexLatestWindow, type OverviewMode } from "./observed-market-overview.js";
+import { searchRootHref } from "./stock-search.js";
 import { watchlistHref } from "./watchlist-session.js";
 import "./observed-market-overview.css";
 
@@ -12,8 +14,8 @@ const sampleHref = overviewHref("observed", sampleRange);
 const latestHref = overviewHref("observed");
 export function OverviewSourceLinks({ selected }: { selected: "fixture" | "observed" }) {
   return <nav className="overview-source-links" aria-label="Nguồn dữ liệu tổng quan">
-    <a href={overviewHref("fixture")} aria-current={selected === "fixture" ? "page" : undefined}>Dữ liệu minh họa</a>
-    <a href={latestHref} aria-current={selected === "observed" ? "page" : undefined}>Dữ liệu đã lưu · KBS</a>
+    <Link to={overviewHref("fixture")} aria-current={selected === "fixture" ? "page" : undefined}>Dữ liệu minh họa</Link>
+    <Link to={latestHref} aria-current={selected === "observed" ? "page" : undefined}>Dữ liệu đã lưu · KBS</Link>
   </nav>;
 }
 
@@ -58,9 +60,11 @@ function IndexTable({ response }: { response: ObservedIndexHistory }) {
 type State = { status: "loading" } | { status: "loaded"; response: ObservedIndexHistory } | { status: "error"; message: string; retry: boolean };
 type WindowState = { status: "loading" } | { status: "loaded"; response: ObservedIndexLatestWindow } | { status: "error"; message: string };
 export default function ObservedMarketOverview({ mode }: { mode: Exclude<OverviewMode, { kind: "fixture" }> }) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [state, setState] = useState<State>({ status: "loading" }); const [attempt, setAttempt] = useState(0); const requestId = useRef(0);
   const [windowState, setWindowState] = useState<WindowState>({ status: "loading" }); const [windowAttempt, setWindowAttempt] = useState(0);
-  const parameters = new URLSearchParams(window.location.search);
+  const parameters = new URLSearchParams(location.search);
   const latestMode = mode.kind === "latest";
   const windowLoading = latestMode && windowState.status === "loading";
   const resolvedRange = latestMode && windowState.status === "loaded" ? windowState.response.meta.range : null;
@@ -95,15 +99,21 @@ export default function ObservedMarketOverview({ mode }: { mode: Exclude<Overvie
       : latestMode && windowState.status === "loaded" && !resolvedRange ? "Chưa có quan sát VN-Index đã lưu."
         : mode.kind === "invalid" ? mode.message : state.status === "loading" ? "Đang tải các quan sát VN-Index đã lưu…" : state.status === "error" ? state.message : response?.data.candles.length ? `Đã tải ${response.data.candles.length} quan sát VN-Index.` : "Không có quan sát trong khoảng đã chọn.";
   return <>
-    <a className="skip-link" href="#main">Đến nội dung tổng quan</a><SiteHeader active="market" marketHref={latestHref} searchHref="/?source=observed" watchlistHref={watchlistHref("observed")} accountHref="/account?source=observed" />
+    <a className="skip-link" href="#main">Đến nội dung tổng quan</a><SiteHeader active="market" marketHref={latestHref} searchHref={searchRootHref("observed")} watchlistHref={watchlistHref("observed")} accountHref="/account?source=observed" />
     <main id="main" className="page overview-page observed-index">
       <div className="demo-notice overview-notice"><span aria-hidden="true">ⓘ</span><div><strong>Dữ liệu đã lưu · KBS · Không phải mức chỉ số hiện tại</strong><p>Thời điểm quan sát từ nguồn, độ mới và độ đầy đủ chưa xác định; lịch phiên chưa xác minh. Thông tin phục vụ nghiên cứu, không phải lời khuyên đầu tư.</p></div></div>
       <div className="overview-heading"><div><h1>Tổng quan thị trường (VN-Index)</h1><p className="intro">Các quan sát ngày đã lưu trong khoảng bạn chọn</p></div><OverviewSourceLinks selected="observed" /></div>
       <section className="detail-card observed-index-range" aria-labelledby="observed-index-range-heading"><h2 id="observed-index-range-heading">Khoảng ngày đã chọn</h2>
-        <form method="get" action="/market" className="observed-index-range-form"><input type="hidden" name="source" value="observed" />
+        <form action="/market" className="observed-index-range-form" onSubmit={(event: FormEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const nextFrom = String(data.get("from") ?? "");
+          const nextTo = String(data.get("to") ?? "");
+          void navigate(overviewHref("observed", { from: nextFrom, to: nextTo }));
+        }}><input type="hidden" name="source" value="observed" />
           <label htmlFor="observed-index-from">Từ ngày<input key={`from:${from}`} id="observed-index-from" type="date" name="from" required defaultValue={from} disabled={windowLoading} aria-describedby="observed-index-range-help" /></label>
           <label htmlFor="observed-index-to">Đến ngày<input key={`to:${to}`} id="observed-index-to" type="date" name="to" required defaultValue={to} disabled={windowLoading} aria-describedby="observed-index-range-help" /></label><button className="primary-button" type="submit" disabled={windowLoading}>Xem dữ liệu</button>
-        </form><p id="observed-index-range-help" className="small muted">Bao gồm hai ngày đầu/cuối; chênh lệch tối đa 31 ngày (32 ngày lịch). <a href={sampleHref}>Khoảng mẫu cố định 28/09–07/10/2026</a> · Không phải khoảng mới nhất. <a href={latestHref}>Xem khoảng đã lưu mới nhất</a></p>
+        </form><p id="observed-index-range-help" className="small muted">Bao gồm hai ngày đầu/cuối; chênh lệch tối đa 31 ngày (32 ngày lịch). <Link to={sampleHref}>Khoảng mẫu cố định 28/09–07/10/2026</Link> · Không phải khoảng mới nhất. <Link to={latestHref}>Xem khoảng đã lưu mới nhất</Link></p>
         {latestMode && <p className="small muted">Chế độ khoảng đã lưu mới nhất: tối đa 30 ngày lịch, kết thúc ở ngày có quan sát đã lưu lớn nhất. Không phải 30 phiên; không xác nhận mức chỉ số hiện tại, độ mới hoặc độ đầy đủ.{resolvedRange && ` Khoảng yêu cầu: ${date(resolvedRange.from)} – ${date(resolvedRange.to)}.`}</p>}
       </section>
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusText}</p>
@@ -113,10 +123,10 @@ export default function ObservedMarketOverview({ mode }: { mode: Exclude<Overvie
             : latestMode && windowState.status === "loaded" && !resolvedRange ? <section className="state-panel overview-state" role="status"><h2>Chưa có quan sát VN-Index đã lưu</h2><p>Chưa thể xác định khoảng ngày. Không có mức đóng cửa để hiển thị; độ đầy đủ và lịch phiên chưa xác minh.</p><button className="secondary-button" type="button" onClick={() => setWindowAttempt(value => value + 1)}>Thử lại khoảng mới nhất</button></section>
           : mode.kind === "invalid" || state.status === "error" ? <section className="state-panel error-panel overview-state" role="alert"><h2>Chưa thể đọc dữ liệu VN-Index đã lưu</h2><p>{mode.kind === "invalid" ? mode.message : state.status === "error" ? state.message : ""}</p>{mode.kind !== "invalid" && state.status === "error" && state.retry && <button className="secondary-button" type="button" onClick={() => setAttempt(value => value + 1)}>Thử lại</button>}</section>
           : state.status === "loading" ? <section className="state-panel overview-state"><h2>Đang tải VN-Index đã lưu…</h2><p>Đang đọc các quan sát trong khoảng ngày đã chọn.</p></section>
-            : response && <><IndexSummary response={response} />{response.data.candles.length > 0 && <ObservedIndexChart candles={response.data.candles} />}<div className="overview-workspace"><div className="overview-main-column">{response.data.candles.length ? <IndexTable response={response} /> : <section className="detail-card state-panel overview-state"><h2>Không có quan sát trong khoảng đã chọn</h2><p>Chưa có mức đóng cửa để hiển thị. Độ đầy đủ chưa xác định và lịch phiên chưa xác minh.</p><a className="detail-link" href={sampleHref}>Xem khoảng mẫu cố định 28/09–07/10/2026 →</a><button className="secondary-button" type="button" onClick={() => setAttempt(value => value + 1)}>Tải lại</button></section>}</div><IndexSource response={response} /></div></>}
+            : response && <><IndexSummary response={response} />{response.data.candles.length > 0 && <ObservedIndexChart candles={response.data.candles} />}<div className="overview-workspace"><div className="overview-main-column">{response.data.candles.length ? <IndexTable response={response} /> : <section className="detail-card state-panel overview-state"><h2>Không có quan sát trong khoảng đã chọn</h2><p>Chưa có mức đóng cửa để hiển thị. Độ đầy đủ chưa xác định và lịch phiên chưa xác minh.</p><Link className="detail-link" to={sampleHref}>Xem khoảng mẫu cố định 28/09–07/10/2026 →</Link><button className="secondary-button" type="button" onClick={() => setAttempt(value => value + 1)}>Tải lại</button></section>}</div><IndexSource response={response} /></div></>}
       </div>
       {mode.kind !== "invalid" && <ObservedHotBasket />}
-      <section className="detail-card overview-search-card" aria-labelledby="observed-index-search-heading"><div><p className="eyebrow">Điều hướng tra cứu</p><h2 id="observed-index-search-heading">Tra cứu cổ phiếu</h2><p className="small muted">Tìm kiếm trong danh mục cổ phiếu observed và mở chi tiết dữ liệu đã lưu.</p></div><a className="detail-link" href="/?source=observed">Mở trang tra cứu <span aria-hidden="true">→</span></a></section>
+      <section className="detail-card overview-search-card" aria-labelledby="observed-index-search-heading"><div><p className="eyebrow">Điều hướng tra cứu</p><h2 id="observed-index-search-heading">Tra cứu cổ phiếu</h2><p className="small muted">Tìm kiếm trong danh mục cổ phiếu observed và mở chi tiết dữ liệu đã lưu.</p></div><Link className="detail-link" to={searchRootHref("observed")}>Mở trang tra cứu <span aria-hidden="true">→</span></Link></section>
     </main><footer className="site-footer"><div><span className="footer-brand">MarketPulse VN</span><p>Thông tin chỉ phục vụ nghiên cứu, không phải lời khuyên đầu tư.</p></div></footer>
   </>;
 }

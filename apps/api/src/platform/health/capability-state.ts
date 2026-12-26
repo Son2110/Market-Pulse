@@ -11,6 +11,7 @@ export interface CapabilityInputs {
   ingestionEnabled: boolean;
   ingestionInitialized: boolean;
   shuttingDown: boolean;
+  defaultMarketSource?: "fixture" | "observed";
 }
 
 // Policy receives observations only; probes and HTTP remain in their adapters.
@@ -24,6 +25,7 @@ export function capabilitySnapshot(input: CapabilityInputs) {
     && (!input.ingestionEnabled || ingestion && input.queueReady);
   return {
     status: fullReady ? "ready" : "degraded",
+    defaultMarketSource: input.defaultMarketSource ?? "fixture",
     capabilities: {
       fixtureRead: state(true, input.fixtureReady),
       account: state(true, mongo),

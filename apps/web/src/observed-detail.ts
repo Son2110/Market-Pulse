@@ -21,7 +21,8 @@ import {
   observedCloseChange,
   type ObservedCloseChange,
 } from "@marketpulse/contracts/validation";
-import { queryError, searchHref, type SearchSource } from "./stock-search.js";
+import { DEFAULT_MARKET_SOURCE, type MarketSource } from "./market-source.js";
+import { queryError, searchHref, searchRootHref, type SearchSource } from "./stock-search.js";
 import { DEFAULT_SYMBOL_REGISTRY, equityProfile, observedEquityAsset, type SymbolRegistry } from "./symbol-registry.js";
 
 export const sampleRange = { from: "2026-09-28", to: "2026-10-07" };
@@ -50,35 +51,59 @@ export function validatedSearch(search: string): string | null {
   const value = parameters.get("search");
   return parameters.getAll("search").length === 1 && value && !queryError(value) ? value : null;
 }
-export function validatedSearchSource(search: string): SearchSource {
+export function validatedSearchSource(search: string, defaultSource: SearchSource = DEFAULT_MARKET_SOURCE): SearchSource {
   const parameters = new URLSearchParams(search);
-  return parameters.getAll("searchSource").length === 1 && parameters.get("searchSource") === "observed" ? "observed" : "fixture";
+  const values = parameters.getAll("searchSource");
+  if (values.length !== 1) return defaultSource;
+  return values[0] === "observed" || values[0] === "fixture" ? values[0] : defaultSource;
 }
-export function searchReturnHref(search: string): string {
+export function searchReturnHref(search: string, defaultSource: SearchSource = DEFAULT_MARKET_SOURCE): string {
   const query = validatedSearch(search);
-  const source = validatedSearchSource(search);
-  return query ? searchHref(query, source) : source === "observed" ? "/?source=observed" : "/";
+  const source = validatedSearchSource(search, defaultSource);
+  return query ? searchHref(query, source, defaultSource) : searchRootHref(source, defaultSource);
 }
 /** Resolves the stock detail page mode from URL query parameters and the requested symbol. */
-export function detailMode(search: string, symbol: string | null, registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY): DetailMode {
+export function detailMode(
+  search: string,
+  symbol: string | null,
+  registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY,
+  defaultSource: MarketSource = DEFAULT_MARKET_SOURCE,
+): DetailMode {
   const parameters = new URLSearchParams(search);
   const invalid: DetailMode = { kind: "invalid", message: "Nguồn hoặc khoảng ngày không hợp lệ. Chọn một nguồn và hai ngày hợp lệ, chênh lệch tối đa 31 ngày (32 ngày lịch)." };
   if (parameters.getAll("searchSource").length > 1 || (parameters.has("searchSource") && !["fixture", "observed"].includes(parameters.get("searchSource")!))) return invalid;
   if (["source", "from", "to", "window"].some(key => parameters.getAll(key).length > 1)) return invalid;
   const source = parameters.get("source");
-  if (source === null || source === "fixture") return parameters.has("from") || parameters.has("to") || parameters.has("window") ? invalid : { kind: "fixture" };
-  if (source !== "observed") return invalid;
+  if (source === "fixture" || (source === null && defaultSource === "fixture")) {
+    return parameters.has("from") || parameters.has("to") || parameters.has("window") ? invalid : { kind: "fixture" };
+  }
+  if (source !== null && source !== "observed") return invalid;
   if (!symbol || !equityProfile(symbol, registry)) return { kind: "invalid", message: "Mã cổ phiếu chưa nằm trong danh mục dữ liệu đã lưu được hỗ trợ." };
   if ([...parameters.keys()].some(key => !["source", "from", "to", "window", "search", "searchSource"].includes(key))) return invalid;
   if (parameters.has("window")) return parameters.get("window") === "latest" && !parameters.has("from") && !parameters.has("to") ? { kind: "latest" } : invalid;
+  if (source === null && !parameters.has("from") && !parameters.has("to")) return { kind: "latest" };
   const range = { from: parameters.get("from") ?? "", to: parameters.get("to") ?? "" };
   return validObservedRange(range) ? { kind: "observed", range } : invalid;
 }
-export function detailHref(symbol: string, source: "fixture" | "observed", search: string | null, range?: ObservedRange, searchOrigin: SearchSource = "fixture"): string {
+/** Builds a stock detail URL, preserving explicit source when overriding defaultSource. */
+export function detailHref(
+  symbol: string,
+  source: "fixture" | "observed",
+  search: string | null,
+  range?: ObservedRange,
+  searchOrigin: SearchSource = "fixture",
+  defaultSource: MarketSource = DEFAULT_MARKET_SOURCE,
+): string {
   const parameters = new URLSearchParams();
-  if (source === "observed") { parameters.set("source", source); if (range) { parameters.set("from", range.from); parameters.set("to", range.to); } else parameters.set("window", "latest"); }
+  if (source === "observed") {
+    parameters.set("source", source);
+    if (range) { parameters.set("from", range.from); parameters.set("to", range.to); }
+    else parameters.set("window", "latest");
+  } else if (defaultSource === "observed") {
+    parameters.set("source", "fixture");
+  }
   if (search) parameters.set("search", search);
-  if (searchOrigin === "observed") parameters.set("searchSource", "observed");
+  if (searchOrigin === "observed" || defaultSource === "observed") parameters.set("searchSource", searchOrigin);
   return `/stocks/${encodeURIComponent(symbol)}${parameters.size ? `?${parameters}` : ""}`;
 }
 

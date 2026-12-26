@@ -1,4 +1,5 @@
 import type { AccountSession, AccountState } from "./auth-session.js";
+import { DEFAULT_MARKET_SOURCE } from "./market-source.js";
 import { fetchObservedHistory, fetchObservedLatestBatch, fetchObservedLatestWindow, observedErrorMessage, type ObservedCandle, type ObservedHistory } from "./observed-detail.js";
 import { fetchHistory, detailErrorMessage, type HistoryResponse } from "./stock-detail.js";
 import { fetchSearch, errorMessage, queryError, type SearchResponse, type SearchSource } from "./stock-search.js";
@@ -6,16 +7,20 @@ import { DEFAULT_SYMBOL_REGISTRY, equityProfile, type SymbolRegistry } from "./s
 import { fetchWatchlist, mutateWatchlist, WatchlistError, watchlistErrorMessage, type Watchlist, type WatchlistMutation } from "./watchlist-api.js";
 
 export type WatchlistMode = { kind: SearchSource } | { kind: "invalid"; message: string };
-export function watchlistMode(search: string): WatchlistMode {
+/** Resolves the watchlist mode from URL query parameters, falling back to defaultSource. */
+export function watchlistMode(search: string, defaultSource: SearchSource = DEFAULT_MARKET_SOURCE): WatchlistMode {
   const parameters = new URLSearchParams(search);
   const invalid: WatchlistMode = { kind: "invalid", message: "Nguồn danh sách theo dõi không hợp lệ. Chọn một nguồn bên dưới." };
   if ([...parameters.keys()].some(key => key !== "source" || parameters.getAll(key).length !== 1)) return invalid;
   const source = parameters.get("source");
-  if (source === null || source === "fixture") return { kind: "fixture" };
+  if (source === null) return { kind: defaultSource };
+  if (source === "fixture") return { kind: "fixture" };
   return source === "observed" ? { kind: "observed" } : invalid;
 }
-export function watchlistHref(source: SearchSource): string {
-  return source === "observed" ? "/watchlists?source=observed" : "/watchlists";
+/** Builds a watchlist URL, preserving explicit source when overriding defaultSource. */
+export function watchlistHref(source: SearchSource, defaultSource: SearchSource = DEFAULT_MARKET_SOURCE): string {
+  if (source === "observed") return "/watchlists?source=observed";
+  return defaultSource === "observed" ? "/watchlists?source=fixture" : "/watchlists";
 }
 export type WatchlistRowState = { phase: "loading" | "ready" | "error" | "unsupported"; response: HistoryResponse | null; observedResponse: ObservedHistory | null; observedCandle?: ObservedCandle | null; observedPreviousCandle?: ObservedCandle | null; message: string };
 export interface WatchlistState {

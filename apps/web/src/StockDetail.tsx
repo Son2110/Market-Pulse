@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
 import { fetchSearch, type SearchResult } from "./stock-search.js";
 import { closingChart, closingSummary, DetailError, detailErrorMessage, fetchHistory, type DailyCandle, type HistoryResponse } from "./stock-detail.js";
 import SiteHeader from "./SiteHeader.js";
@@ -82,16 +83,18 @@ function SourcePanel({ response, company }: { response: HistoryResponse; company
 type DetailState = { status: "loading" } | { status: "loaded"; response: HistoryResponse } | { status: "error"; message: string; retry: boolean };
 
 export default function StockDetail({ symbol }: { symbol: string | null }) {
-  const mode = detailMode(window.location.search, symbol);
-  return mode.kind === "fixture" ? <FixtureStockDetail symbol={symbol} /> : <ObservedStockDetail symbol={symbol} mode={mode} />;
+  const location = useLocation();
+  const mode = detailMode(location.search, symbol);
+  return mode.kind === "fixture" ? <FixtureStockDetail symbol={symbol} /> : <ObservedStockDetail key={`${symbol ?? ""}:${location.search}`} symbol={symbol} mode={mode} />;
 }
 
 function FixtureStockDetail({ symbol }: { symbol: string | null }) {
+  const location = useLocation();
   const [state, setState] = useState<DetailState>({ status: "loading" });
   const [company, setCompany] = useState<SearchResult | null>(null);
   const [attempt, setAttempt] = useState(0);
   const requestId = useRef(0);
-  const backHref = searchReturnHref(window.location.search);
+  const backHref = searchReturnHref(location.search);
 
   useEffect(() => {
     document.title = symbol ? `${symbol} — Chi tiết cổ phiếu | MarketPulse VN` : "Chi tiết chưa khả dụng | MarketPulse VN";
@@ -122,8 +125,8 @@ function FixtureStockDetail({ symbol }: { symbol: string | null }) {
     <a className="skip-link" href="#main">Đến nội dung chi tiết</a>
     <SiteHeader searchHref={backHref} />
     <main id="main" className="page detail-page">
-      <a className="back-link" href={backHref}>← Quay lại tìm kiếm</a>
-      {symbol && equityProfile(symbol) && <DetailSourceLinks symbol={symbol} selected="fixture" search={validatedSearch(window.location.search)} />}
+      <Link className="back-link" to={backHref}>← Quay lại tìm kiếm</Link>
+      {symbol && equityProfile(symbol) && <DetailSourceLinks symbol={symbol} selected="fixture" search={validatedSearch(location.search)} />}
       <div className="demo-notice detail-notice"><span aria-hidden="true">ⓘ</span><div><strong>Dữ liệu minh họa — không phải dữ liệu thị trường</strong><p>Fixture tổng hợp dùng cho bản demo. Độ mới chưa xác định; không phải giá hiện tại.</p></div></div>
       <div aria-busy={!!symbol && state.status === "loading"}>
         {!symbol || state.status === "error" ? <section className="state-panel error-panel detail-state" role="alert"><h1>Chưa thể mở chi tiết</h1><p>{!symbol ? detailErrorMessage(new DetailError("invalid")) : state.status === "error" ? state.message : ""}</p>{symbol && state.status === "error" && state.retry && <button className="secondary-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Thử lại</button>}</section>
