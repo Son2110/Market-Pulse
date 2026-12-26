@@ -10,6 +10,7 @@ import {
   isValidCollectedTimestamp,
   isValidObservedSource,
   isValidProviderClock,
+  observedCloseChange,
   observedEquityAsset,
   validObservedRange,
 } from "../src/index.js";
@@ -100,6 +101,45 @@ describe("@marketpulse/contracts", () => {
       }),
       false,
     );
+  });
+
+  it("computes exact BigInt close-to-close change and half-up 2-decimal percentage", () => {
+    assert.deepEqual(observedCloseChange("100000.00000000000000001", "100000"), {
+      direction: "up",
+      change: "+0.00000000000000001",
+      changePercent: "+0.00".replace("+", ""),
+    });
+    assert.deepEqual(observedCloseChange("134250.875", "132450.125"), {
+      direction: "up",
+      change: "+1800.75",
+      changePercent: "+1.36",
+    });
+    assert.deepEqual(observedCloseChange("135999.95", "134250.875"), {
+      direction: "up",
+      change: "+1749.075",
+      changePercent: "+1.30",
+    });
+    assert.deepEqual(observedCloseChange("995", "1000"), {
+      direction: "down",
+      change: "-5",
+      changePercent: "-0.50",
+    });
+    assert.deepEqual(observedCloseChange("1005", "1000"), {
+      direction: "up",
+      change: "+5",
+      changePercent: "+0.50",
+    });
+    assert.deepEqual(observedCloseChange("1000", "1000"), {
+      direction: "flat",
+      change: "0",
+      changePercent: "0.00",
+    });
+    // Half-up tie: 1 / 2000 = 0.05% -> 0.05; 1 / 20000 = 0.005% -> 0.01%
+    assert.equal(observedCloseChange("20001", "20000")?.changePercent, "+0.01");
+    assert.equal(observedCloseChange("0", "100"), null);
+    assert.equal(observedCloseChange("100", "0"), null);
+    assert.equal(observedCloseChange("100.0", "100"), null);
+    assert.equal(observedCloseChange("bad", "100"), null);
   });
 
   it("validates observed date ranges", () => {

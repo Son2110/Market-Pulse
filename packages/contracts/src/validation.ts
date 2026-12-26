@@ -44,6 +44,48 @@ export function compareCanonicalDecimal(a: string, b: string): number {
   return av === bv ? 0 : av > bv ? 1 : -1;
 }
 
+export interface ObservedCloseChange {
+  direction: "up" | "down" | "flat";
+  change: string;
+  changePercent: string;
+}
+
+/** Formats an unsigned scaled BigInt integer as a canonical decimal string without trailing zeros. */
+function formatScaledBigInt(absValue: bigint, scale: number): string {
+  if (absValue === 0n) return "0";
+  const digits = absValue.toString();
+  if (scale === 0) return digits;
+  const padded = digits.padStart(scale + 1, "0");
+  const whole = padded.slice(0, -scale);
+  const frac = padded.slice(-scale).replace(/0+$/u, "");
+  return frac ? `${whole}.${frac}` : whole;
+}
+
+/**
+ * Computes exact close-to-close change (BigInt) and half-up 2-decimal percentage from two positive
+ * canonical decimal strings. Returns null if either input is invalid or zero.
+ */
+export function observedCloseChange(currentClose: string, previousClose: string): ObservedCloseChange | null {
+  if (!isPositiveCanonicalDecimal(currentClose) || !isPositiveCanonicalDecimal(previousClose)) return null;
+  const [ci = "0", cf = ""] = currentClose.split(".");
+  const [pi = "0", pf = ""] = previousClose.split(".");
+  const scale = Math.max(cf.length, pf.length);
+  const current = BigInt(ci + cf.padEnd(scale, "0"));
+  const previous = BigInt(pi + pf.padEnd(scale, "0"));
+  const diff = current - previous;
+  const direction: ObservedCloseChange["direction"] = diff > 0n ? "up" : diff < 0n ? "down" : "flat";
+  const absDiff = diff < 0n ? -diff : diff;
+  const sign = direction === "up" ? "+" : direction === "down" ? "-" : "";
+  const change = `${sign}${formatScaledBigInt(absDiff, scale)}`;
+  const scaledPct = absDiff * 10000n;
+  const quotient = scaledPct / previous;
+  const roundedPct = (scaledPct % previous) * 2n >= previous ? quotient + 1n : quotient;
+  const pctDigits = roundedPct.toString().padStart(3, "0");
+  const pctSign = roundedPct > 0n ? sign : "";
+  const changePercent = `${pctSign}${pctDigits.slice(0, -2)}.${pctDigits.slice(-2)}`;
+  return { direction, change, changePercent };
+}
+
 /** Validates a naive provider calendar/clock label (YYYY-MM-DD[T ]HH:MM[:SS[.ffffff]]). */
 export function isValidProviderClock(value: string): boolean {
   const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,6})?)?$(?![\s\S])/.exec(value);

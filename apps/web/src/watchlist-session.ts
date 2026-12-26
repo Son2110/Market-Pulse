@@ -17,7 +17,7 @@ export function watchlistMode(search: string): WatchlistMode {
 export function watchlistHref(source: SearchSource): string {
   return source === "observed" ? "/watchlists?source=observed" : "/watchlists";
 }
-export type WatchlistRowState = { phase: "loading" | "ready" | "error" | "unsupported"; response: HistoryResponse | null; observedResponse: ObservedHistory | null; observedCandle?: ObservedCandle | null; message: string };
+export type WatchlistRowState = { phase: "loading" | "ready" | "error" | "unsupported"; response: HistoryResponse | null; observedResponse: ObservedHistory | null; observedCandle?: ObservedCandle | null; observedPreviousCandle?: ObservedCandle | null; message: string };
 export interface WatchlistState {
   phase: "blocked" | "loading" | "ready" | "error" | "reconciling";
   list: Watchlist | null; busy: boolean; notice: string;
@@ -155,7 +155,7 @@ export class WatchlistSession {
     const nextRows: Record<string, WatchlistRowState> = { ...this.state.rows };
     for (const symbol of symbols) {
       this.rowControllers.set(symbol, controller);
-      nextRows[symbol] = { phase: "loading", response: null, observedResponse: null, observedCandle: null, message: "Đang tải quan sát đã lưu…" };
+      nextRows[symbol] = { phase: "loading", response: null, observedResponse: null, observedCandle: null, observedPreviousCandle: null, message: "Đang tải quan sát đã lưu…" };
     }
     this.update({ rows: nextRows });
     const currentRow = (symbol: string) =>
@@ -176,6 +176,7 @@ export class WatchlistSession {
           response: null,
           observedResponse: null,
           observedCandle: item.candle,
+          observedPreviousCandle: item.previousCandle,
           message: item.candle ? "" : `Chưa có quan sát ${item.symbol} đã lưu. Không có giá đóng cửa để hiển thị.`,
         };
       }
@@ -187,7 +188,7 @@ export class WatchlistSession {
       for (const symbol of symbols) {
         if (!currentRow(symbol)) continue;
         changed = true;
-        updated[symbol] = { phase: "error", response: null, observedResponse: null, observedCandle: null, message };
+        updated[symbol] = { phase: "error", response: null, observedResponse: null, observedCandle: null, observedPreviousCandle: null, message };
       }
       if (changed) this.update({ rows: updated });
     } finally {
@@ -204,7 +205,7 @@ export class WatchlistSession {
     if (this.source === "observed") {
       this.releaseRowController(symbol);
       if (!equityProfile(symbol, this.registry)) {
-        this.update({ rows: { ...this.state.rows, [symbol]: { phase: "unsupported", response: null, observedResponse: null, observedCandle: null, message: "Mã ngoài phạm vi danh mục cổ phiếu observed trong registry. Không chuyển sang dữ liệu minh họa." } } });
+        this.update({ rows: { ...this.state.rows, [symbol]: { phase: "unsupported", response: null, observedResponse: null, observedCandle: null, observedPreviousCandle: null, message: "Mã ngoài phạm vi danh mục cổ phiếu observed trong registry. Không chuyển sang dữ liệu minh họa." } } });
         return;
       }
       return this.loadObservedBatch([symbol]);
