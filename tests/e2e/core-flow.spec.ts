@@ -433,10 +433,14 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
   await expect(fptRow.getByRole("link", { name: "FPT ↗", exact: true })).toHaveAttribute("href", "/stocks/FPT?source=observed&window=latest&searchSource=observed");
   const wlSummary = page.getByRole("region", { name: "Tóm tắt danh sách theo dõi", exact: true });
   await expect(wlSummary).toContainText("Có dữ liệu lưu: 1/2 mã");
-  await wlSummary.getByRole("button", { name: "Thay đổi %", exact: true }).click();
+  const sortChange = wlSummary.getByRole("button", { name: "Thay đổi %", exact: true });
+  const sortSaved = wlSummary.getByRole("button", { name: "Thứ tự lưu", exact: true });
+  await sortChange.click();
+  await expect(sortChange).toHaveAttribute("aria-pressed", "true");
   await expect(table.locator("tbody tr").first()).toContainText("FPT");
-  await wlSummary.getByRole("button", { name: "Thứ tự lưu", exact: true }).click();
-  await expect(table.locator("tbody tr").first()).toContainText("HPG");
+  await sortSaved.click();
+  await expect(sortSaved).toHaveAttribute("aria-pressed", "true");
+  await expect(table.locator("tbody tr").first()).toContainText("FPT");
   expect(fixtureCalls).toBe(0);
   await noOverflow(page);
   await page.goto("/watchlists?source=unknown");
