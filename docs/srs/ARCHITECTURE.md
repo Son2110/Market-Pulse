@@ -18,7 +18,7 @@ flowchart LR
 
 - **API Server (`apps/api/src/server.ts`):** Phục vụ public reads (fixture mặc định; observed và synthetic gold khi bật feature flag), private auth/watchlists và internal ingestion endpoint (`POST/GET /internal/ingestion/deliveries`).
 - **Worker (`apps/api/src/worker.ts`):** Tiến trình riêng đọc queue BullMQ và quét outbox `ingestion_deliveries` mỗi 5 giây (`MAX_ATTEMPTS = 3`), ghi immutable revisions và cập nhật projection `*_latest` theo thứ tự xác định. Lắng nghe health trên loopback port `3002` (không publish port Compose).
-- **Web SPA (`apps/web`):** React 19 + Vite, giao tiếp qua `/api` proxy. Hỗ trợ chế độ `fixture` mặc định và `source=observed` đồng bộ qua `SiteHeader`.
+- **Web SPA (`apps/web`):** React 19 + `react-router` v7 + Vite (`nginx-unprivileged` static bundle trong Compose cổng `5173`), giao tiếp qua `/api` proxy. Hỗ trợ chế độ `fixture` mặc định và `source=observed` (hoặc opt-in runtime `DEFAULT_MARKET_SOURCE=observed` qua `/env-config.js`) đồng bộ qua `SiteHeader`.
 - **Collector (`services/collector`):** CLI Python chạy thủ công (`cli.py`, `eod_cli.py`, `vnstock_cli.py`), chuẩn hóa JSON theo schema và đẩy về internal ingestion API.
 
 ## 2. Layout hiện tại vs Mục tiêu Phase 1–4
@@ -27,8 +27,8 @@ flowchart LR
 |---|---|---|
 | Shared contracts | Workspace `@marketpulse/contracts` (`packages/contracts/`) + schema JSON Draft 2020-12 tại `packages/schemas/` | Giữ single-source-of-truth khi mở rộng thêm volume/change/analytics |
 | API composition & modules | `apps/api/src/app/` (`create-app.ts`, `health-router.ts`), `apps/api/src/platform/mongodb/schema.ts` và domain barrels tại `apps/api/src/modules/{auth,watchlists,market,gold,ingestion}/` | Tiếp tục di chuyển các file nguồn nội bộ vào từng module khi mở rộng tính năng |
-| Web routing | `window.location` + điều hướng thủ công trong `App.tsx` | `react-router` chuẩn hóa route `/`, `/stocks/:symbol`, `/market`, `/watchlists`, `/account` |
-| Docker builds | Single-stage Dockerfiles | Multi-stage Dockerfiles tối ưu kích thước image cho `api` và `web` |
+| Web routing | `react-router` v7 (`BrowserRouter`, `Routes`, `Link`) chuẩn hóa route `/`, `/stocks/:symbol`, `/market`, `/watchlists`, `/account` + opt-in `DEFAULT_MARKET_SOURCE` | Duy trì hợp đồng URL/query sạch khi mở rộng trang |
+| Docker builds | Multi-stage non-root Dockerfiles cho `api` (`node`), `web` (`nginx-unprivileged:1.27-alpine`, cổng `5173`), và `collector` (`python:3.12-slim`) | Kiểm soát bảo mật image & vận hành production-like |
 
 ## 3. Ma trận phụ thuộc và lỗi (A4 Foundation)
 
