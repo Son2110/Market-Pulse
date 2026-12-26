@@ -5,7 +5,12 @@ import { hotBasketRows } from "../src/observed-hot-basket.js";
 import { closingChart } from "../src/stock-detail.js";
 import { HOT_BASKET_EQUITY_SYMBOLS } from "../src/symbol-registry.js";
 
-const item = (symbol: string, stored: boolean) => ({ symbol, asset: null, candle: stored ? { tradingDate: "2026-10-02", close: "70500.00" } : null });
+const item = (symbol: string, stored: boolean, previousClose?: string) => ({
+  symbol,
+  asset: null,
+  candle: stored ? { tradingDate: "2026-10-02", close: "70500.00" } : null,
+  previousCandle: stored && previousClose ? { tradingDate: "2026-10-01", close: previousClose } : null,
+});
 const batch = (items: ReturnType<typeof item>[]) => ({ data: { dataset: null, items } }) as unknown as ObservedLatestBatch;
 
 test("HOT_BASKET_EQUITY_SYMBOLS has the 30 VN30 equities and excludes VNINDEX", () => {
@@ -15,9 +20,11 @@ test("HOT_BASKET_EQUITY_SYMBOLS has the 30 VN30 equities and excludes VNINDEX", 
 });
 
 test("hotBasketRows lists stored symbols first (A-Z) then uncollected (A-Z) and supports the stored filter", () => {
-  const input = batch([item("VCB", false), item("FPT", true), item("ACB", false), item("HPG", true)]);
+  const input = batch([item("VCB", false), item("FPT", true, "70000"), item("ACB", false), item("HPG", true)]);
   const all = hotBasketRows(input);
   assert.deepEqual(all.rows.map(row => row.symbol), ["FPT", "HPG", "ACB", "VCB"]);
+  assert.equal(all.rows[0]?.previousCandle?.close, "70000");
+  assert.equal(all.rows[1]?.previousCandle, null);
   assert.deepEqual([all.stored, all.total], [2, 4]);
   assert.deepEqual(hotBasketRows(input, "stored").rows.map(row => row.symbol), ["FPT", "HPG"]);
   assert.equal(hotBasketRows(batch([item("ACB", false)])).stored, 0);

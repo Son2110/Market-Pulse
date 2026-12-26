@@ -34,7 +34,7 @@ function observedCandle(symbol = "FPT", close = "101000.123456789123456789"): Ob
     source: { provider: "KBS", connector: "vnstock", connectorVersion: "4.0.8", dependencyVersion: "2.6.2", mode: "observed" }, barId: "a".repeat(64), contentDigest: "b".repeat(64),
   };
 }
-function observedBatchResponse(symbols: readonly string[], candles: Record<string, ObservedCandle | null>): ObservedLatestBatch {
+function observedBatchResponse(symbols: readonly string[], candles: Record<string, ObservedCandle | null>, previousCandles: Record<string, ObservedCandle | null> = {}): ObservedLatestBatch {
   const hasCandle = symbols.some(symbol => candles[symbol] !== null && candles[symbol] !== undefined);
   return {
     data: {
@@ -45,7 +45,7 @@ function observedBatchResponse(symbols: readonly string[], candles: Record<strin
           symbol,
           asset: candle ? { assetId: `VN:HOSE:${symbol}`, symbol, assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" } : null,
           candle,
-          previousCandle: null,
+          previousCandle: candle ? (previousCandles[symbol] ?? null) : null,
         };
       }),
     },
@@ -219,7 +219,11 @@ test("observed mode searches stored observed catalog, loads FPT via single batch
     },
     observedLatestBatch: async (symbols) => {
       batchCalls.push([...symbols]);
-      return observedBatchResponse(symbols, { FPT: observedCandle("FPT", "101000.123456789123456789") });
+      return observedBatchResponse(
+        symbols,
+        { FPT: observedCandle("FPT", "101000.123456789123456789") },
+        { FPT: { ...observedCandle("FPT", "100000"), tradingDate: "2026-10-30", providerTimeLabel: "2026-10-30 00:00:00" } },
+      );
     },
   }, () => now, "observed", fptOnlyRegistry);
   try {
@@ -228,6 +232,8 @@ test("observed mode searches stored observed catalog, loads FPT via single batch
     assert.deepEqual(batchCalls, [["FPT"]]);
     assert.equal(env.manager.state.rows.FPT.phase, "ready");
     assert.equal(env.manager.state.rows.FPT.observedCandle?.close, "101000.123456789123456789");
+    assert.equal(env.manager.state.rows.FPT.observedPreviousCandle?.close, "100000");
+    assert.equal(env.manager.state.rows.FPT.observedPreviousCandle?.tradingDate, "2026-10-30");
     assert.equal(env.manager.state.rows.HPG.phase, "unsupported");
     assert.equal(env.manager.state.rows.HPG.response, null);
     assert.equal(env.manager.state.rows.HPG.observedCandle, null);
@@ -300,6 +306,7 @@ test("observed watchlist loads multiple registered equities in a single batch ca
     assert.deepEqual(batchCalls, [["FPT", "VCB"]]);
     assert.equal(env.manager.state.rows.FPT.phase, "ready");
     assert.equal(env.manager.state.rows.FPT.observedCandle?.close, "101000.123456789123456789");
+    assert.equal(env.manager.state.rows.FPT.observedPreviousCandle, null);
     assert.equal(env.manager.state.rows.VCB.phase, "ready");
     assert.equal(env.manager.state.rows.VCB.observedCandle, null);
     assert.match(env.manager.state.rows.VCB.message, /Chưa có quan sát VCB đã lưu/u);

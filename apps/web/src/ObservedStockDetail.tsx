@@ -3,7 +3,7 @@ import SiteHeader from "./SiteHeader.js";
 import { searchHref } from "./stock-search.js";
 import ObservedCollectionStatus from "./ObservedCollectionStatus.js";
 import "./observed-detail.css";
-import { detailHref as buildDetailHref, searchReturnHref, validatedSearchSource, fetchObservedHistory, fetchObservedLatestWindow, observedChart, ObservedError, observedErrorMessage, sampleRange, validatedSearch, type DetailMode, type ObservedCandle, type ObservedHistory, type ObservedLatestWindow } from "./observed-detail.js";
+import { detailHref as buildDetailHref, formatObservedVolume, observedCloseChange, searchReturnHref, validatedSearchSource, fetchObservedHistory, fetchObservedLatestWindow, observedChart, ObservedError, observedErrorMessage, sampleRange, validatedSearch, type DetailMode, type ObservedCandle, type ObservedHistory, type ObservedLatestWindow } from "./observed-detail.js";
 import { overviewHref } from "./observed-market-overview.js";
 import { equityProfile } from "./symbol-registry.js";
 import { watchlistHref } from "./watchlist-session.js";
@@ -48,9 +48,9 @@ function ObservedTable({ candles }: { candles: ObservedCandle[] }) {
   return <section className="detail-card" aria-labelledby="observed-table-heading">
     <div className="detail-section-heading"><div><h2 id="observed-table-heading">Bảng OHLC & nguồn theo ngày</h2><p className="small muted">Giá VND giữ nguyên chuỗi thập phân từ dữ liệu đã lưu.</p></div><span className="small muted">{candles.length} quan sát</span></div>
     <div className="table-scroll" role="region" aria-label="Bảng OHLC và thời điểm thu thập, cuộn ngang để xem đủ cột" tabIndex={0}>
-      <table className="history-table observed-table"><caption className="sr-only">OHLC chính xác bằng VND. Khối lượng không có dữ liệu. Nhãn ngày/giờ từ nguồn không có múi giờ; thời điểm thu thập không phải thời điểm quan sát từ nguồn.</caption>
-        <thead><tr>{["Ngày", "Mở cửa (VND)", "Cao nhất (VND)", "Thấp nhất (VND)", "Đóng cửa (VND)", "Khối lượng", "Nhãn ngày/giờ từ nguồn (không có múi giờ)", "Thời điểm thu thập (múi giờ gốc)"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-        <tbody>{candles.map(row => <tr key={row.tradingDate}><th scope="row">{date(row.tradingDate)}</th>{[row.open, row.high, row.low, row.close].map((price, index) => <td key={index} className="observed-exact-price">{price}</td>)}<td>Không có dữ liệu</td><td>{row.providerTimeLabel}</td><td>{row.collectedAt}</td></tr>)}</tbody>
+      <table className="history-table observed-table"><caption className="sr-only">OHLC chính xác bằng VND. Khối lượng tính bằng cổ phiếu (chưa tách khớp lệnh/thỏa thuận) khi có dữ liệu, hoặc hiển thị Không có dữ liệu khi nguồn thiếu (không phải 0). Nhãn ngày/giờ từ nguồn không có múi giờ; thời điểm thu thập không phải thời điểm quan sát từ nguồn.</caption>
+        <thead><tr>{["Ngày", "Mở cửa (VND)", "Cao nhất (VND)", "Thấp nhất (VND)", "Đóng cửa (VND)", "Khối lượng (cp)", "Nhãn ngày/giờ từ nguồn (không có múi giờ)", "Thời điểm thu thập (múi giờ gốc)"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+        <tbody>{candles.map(row => <tr key={row.tradingDate}><th scope="row">{date(row.tradingDate)}</th>{[row.open, row.high, row.low, row.close].map((price, index) => <td key={index} className="observed-exact-price">{price}</td>)}<td>{formatObservedVolume(row.volume, row.volumeUnit)}</td><td>{row.providerTimeLabel}</td><td>{row.collectedAt}</td></tr>)}</tbody>
       </table>
     </div>
   </section>;
@@ -59,6 +59,7 @@ function ObservedTable({ candles }: { candles: ObservedCandle[] }) {
 function ObservedSource({ response }: { response: ObservedHistory }) {
   const range = response.meta.returnedRange;
   const latest = response.data.candles.at(-1);
+  const hasVolume = response.data.candles.some(row => row.volume !== null && row.volumeUnit === "shares");
   return <aside className="detail-card source-panel" aria-labelledby="observed-source-heading">
     <h2 id="observed-source-heading">Nguồn & thông tin dữ liệu</h2>
     <dl>
@@ -68,14 +69,14 @@ function ObservedSource({ response }: { response: ObservedHistory }) {
       <div><dt>Tiền tệ / đơn vị giá</dt><dd>VND</dd></div>
       <div><dt>Múi giờ tài sản</dt><dd>Việt Nam (UTC+7)<br /><span className="small">Asia/Ho_Chi_Minh</span></dd></div>
       <div><dt>Nhãn ngày/giờ từ nguồn</dt><dd>Ngày/giờ không có múi giờ<br /><span className="small">Không xác nhận thời điểm quan sát</span></dd></div>
-      <div><dt>Khối lượng</dt><dd>Không có dữ liệu<br /><span className="small">Không phải 0 cổ phiếu</span></dd></div>
+      <div><dt>Khối lượng</dt><dd>{hasVolume ? <>Cổ phiếu (cp)<br /><span className="small">KBS · chưa tách khớp lệnh/thỏa thuận</span></> : <>Không có dữ liệu<br /><span className="small">Không phải 0 cổ phiếu</span></>}</dd></div>
       <div><dt>Điều chỉnh giá</dt><dd>Điều chỉnh tổng lợi nhuận (KBS)<br /><span className="small">total_return_adjusted</span></dd></div>
       <div><dt>Lịch phiên</dt><dd>Chưa xác minh</dd></div>
       <div><dt>Độ đầy đủ</dt><dd>Chưa xác định</dd></div>
       <div><dt>Khoảng yêu cầu</dt><dd>{date(response.meta.requestedRange.from)} – {date(response.meta.requestedRange.to)}</dd></div>
       <div><dt>Khoảng trả về</dt><dd>{range ? `${date(range.from)} – ${date(range.to)}` : "Không có quan sát"}</dd></div>
     </dl>
-    <div className="reference-note"><p>{response.data.dataset.label}</p><p className="small">Giá thuộc khoảng đã chọn, không phải giá hiện tại. Giá cổ phiếu đã điều chỉnh cổ tức/chia tách theo KBS (làm tròn VND); chưa hiển thị thay đổi giá hoặc lợi nhuận ở bước này.</p></div>
+    <div className="reference-note"><p>{response.data.dataset.label}</p><p className="small">Giá thuộc khoảng đã chọn, không phải giá hiện tại. Giá cổ phiếu đã điều chỉnh tổng lợi nhuận (KBS, làm tròn VND); thay đổi được tính so với quan sát liền trước có sẵn trong khoảng.</p></div>
     <div className="panel-section"><h3>Thời điểm & giới hạn</h3><p className="small muted">Mỗi dòng giữ thời điểm thu thập và múi giờ gốc trong bảng: đây không phải thời điểm quan sát từ nguồn. Nhãn ngày/giờ từ nguồn không tự xác nhận múi giờ hoặc phiên giao dịch.</p><p className="small muted observed-paragraph">Mỗi quan sát được chọn theo thời điểm thu thập rồi dấu vân tay nội dung. Các dòng có thể đến từ nhiều lần thu thập hoặc đợt ghi dữ liệu chưa hoàn tất/thất bại; không xác nhận một tập mẫu đầy đủ hay đồng nhất.</p></div>
   </aside>;
 }
@@ -118,6 +119,9 @@ export default function ObservedStockDetail({ symbol, mode }: { symbol: string |
     return () => { requestId.current += 1; controller.abort(); };
   }, [valid, symbol, from, to, attempt]);
   const response = valid && state.status === "loaded" ? state.response : null; const latest = response?.data.candles.at(-1);
+  const previous = response && response.data.candles.length >= 2 ? response.data.candles.at(-2) ?? null : null;
+  const closeChange = latest && previous ? observedCloseChange(latest.close, previous.close) : null;
+  const changeClass = closeChange?.direction === "up" ? "price-up" : closeChange?.direction === "down" ? "price-down" : "muted";
   return <>
     <a className="skip-link" href="#main">Đến nội dung chi tiết</a><SiteHeader marketHref={overviewHref("observed")} searchHref={search ? searchHref(search, "observed") : "/?source=observed"} watchlistHref={watchlistHref("observed")} accountHref="/account?source=observed" />
     <main id="main" className="page detail-page observed-detail">
@@ -139,7 +143,7 @@ export default function ObservedStockDetail({ symbol, mode }: { symbol: string |
           : mode.kind === "invalid" || state.status === "error" ? <section className="state-panel error-panel detail-state" role="alert"><h2>Chưa thể đọc dữ liệu đã lưu</h2><p>{mode.kind === "invalid" ? mode.message : state.status === "error" ? state.message : ""}</p>{mode.kind !== "invalid" && state.status === "error" && state.retry && <button className="secondary-button" type="button" onClick={() => setAttempt(value => value + 1)}>Thử lại</button>}</section>
           : state.status === "loading" ? <section className="state-panel detail-state" role="status"><span className="state-icon loading-icon" aria-hidden="true">↗</span><h2>Đang tải dữ liệu đã lưu…</h2><p>Đang đọc các quan sát trong khoảng ngày đã chọn.</p></section>
             : response && <>
-              {latest && <section className="detail-card observed-price" aria-labelledby="observed-price-heading"><div className="price-hero-top"><div><h2 id="observed-price-heading">Giá đóng cửa cuối khoảng có dữ liệu</h2><p className="small muted">{date(latest.tradingDate)} · Không phải giá hiện tại</p><p className="price-value observed-exact-price">{latest.close}<span> VND</span></p></div><p className="small muted">Chưa hiển thị thay đổi / lợi nhuận:<br />lịch phiên và độ đầy đủ chưa xác minh.</p></div><dl className="ohlcv-grid">{[["Mở cửa", latest.open], ["Cao nhất", latest.high], ["Thấp nhất", latest.low], ["Khối lượng", "Không có dữ liệu"]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="observed-exact-price">{value}{label !== "Khối lượng" && <span> VND</span>}</dd></div>)}</dl></section>}
+              {latest && <section className="detail-card observed-price" aria-labelledby="observed-price-heading"><div className="price-hero-top"><div><h2 id="observed-price-heading">Giá đóng cửa cuối khoảng có dữ liệu</h2><p className="small muted">{date(latest.tradingDate)} · Không phải giá hiện tại</p><p className="price-value observed-exact-price">{latest.close}<span> VND</span></p></div>{closeChange && previous ? <div><p className={`price-change ${changeClass}`}>{closeChange.change} VND ({closeChange.changePercent}%)</p><p className="small muted">So với quan sát liền trước {date(previous.tradingDate)} · điều chỉnh tổng lợi nhuận (KBS) · lịch phiên chưa xác minh.</p></div> : <p className="small muted">Chưa đủ quan sát trong khoảng để tính thay đổi · lịch phiên chưa xác minh.</p>}</div><dl className="ohlcv-grid">{[["Mở cửa", latest.open], ["Cao nhất", latest.high], ["Thấp nhất", latest.low], ["Khối lượng", formatObservedVolume(latest.volume, latest.volumeUnit, true)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="observed-exact-price">{value}{label !== "Khối lượng" && <span> VND</span>}</dd></div>)}</dl></section>}
               <div className="detail-workspace"><div className="detail-main-column">{latest ? <><ObservedChart candles={response.data.candles} /><ObservedTable candles={response.data.candles} /></> : <section className="detail-card state-panel" role="status"><h2>Không có quan sát trong khoảng đã chọn</h2><p>Không có giá hoặc biểu đồ để hiển thị. Độ đầy đủ và lịch phiên chưa xác minh.</p><a className="detail-link" href={sampleHref(profile?.symbol ?? "FPT", search)}>Xem khoảng mẫu 28/09–07/10/2026 →</a></section>}</div><ObservedSource response={response} /></div>
             </>}
       </div>

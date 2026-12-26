@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareDecimal, detailHref, detailMode, fetchObservedHistory, fetchObservedLatestBatch, fetchObservedLatestWindow, isObservedHistory, isObservedLatestBatch, isObservedLatestWindow, observedChart, ObservedError, observedErrorMessage, sampleRange, validatedSearch, validObservedRange, type ObservedCandle, type ObservedHistory, type ObservedLatestBatch, type ObservedLatestWindow } from "../src/observed-detail.js";
+import { compareDecimal, detailHref, detailMode, fetchObservedHistory, fetchObservedLatestBatch, fetchObservedLatestWindow, formatObservedVolume, isObservedHistory, isObservedLatestBatch, isObservedLatestWindow, observedChart, observedCloseChange, ObservedError, observedErrorMessage, sampleRange, validatedSearch, validObservedRange, type ObservedCandle, type ObservedHistory, type ObservedLatestBatch, type ObservedLatestWindow } from "../src/observed-detail.js";
 import { createSymbolRegistry, DEFAULT_SYMBOL_REGISTRY, REGISTERED_EQUITY_SYMBOLS, REGISTERED_SYMBOLS } from "../src/symbol-registry.js";
 import { readFileSync } from "node:fs";
 
@@ -206,6 +206,19 @@ test("web symbol registry matches schema file and generalizes detail mode, lates
     assert.equal(url, "/api/observed/assets/SHS/history?from=2026-09-28&to=2026-10-07");
     return Response.json(shsHistory);
   }, 10_000, multiRegistry), shsHistory);
+});
+
+test("formatObservedVolume and re-exported observedCloseChange format shares and exact deltas", () => {
+  assert.equal(formatObservedVolume(12431700, "shares"), "12.431.700");
+  assert.equal(formatObservedVolume(12431700, "shares", true), "12.431.700 cổ phiếu");
+  assert.equal(formatObservedVolume(0, "shares"), "0");
+  assert.equal(formatObservedVolume(null, "not_available"), "Không có dữ liệu");
+  assert.equal(formatObservedVolume(null, "shares"), "Không có dữ liệu");
+  assert.deepEqual(observedCloseChange("134250.875", "132450.125"), {
+    direction: "up",
+    change: "+1800.75",
+    changePercent: "+1.36",
+  });
 });
 
 test("batch latest guard and fetch validate ordered items, no_data, and reject invalid envelopes", async () => {

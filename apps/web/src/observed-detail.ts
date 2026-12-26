@@ -18,19 +18,30 @@ import {
   isValidCollectedTimestamp,
   isValidProviderClock,
   matchesExactFields,
+  observedCloseChange,
+  type ObservedCloseChange,
 } from "@marketpulse/contracts/validation";
 import { queryError, searchHref, type SearchSource } from "./stock-search.js";
 import { DEFAULT_SYMBOL_REGISTRY, equityProfile, observedEquityAsset, type SymbolRegistry } from "./symbol-registry.js";
 
 export const sampleRange = { from: "2026-09-28", to: "2026-10-07" };
 export {
+  observedCloseChange,
   validObservedRange,
   type ObservedCandle,
+  type ObservedCloseChange,
   type ObservedHistory,
   type ObservedLatestBatch,
   type ObservedLatestWindow,
   type ObservedRange,
 };
+const volumeFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+/** Formats observed equity share volume, keeping missing values explicit instead of coercing to zero. */
+export function formatObservedVolume(volume: number | null, volumeUnit: "shares" | "not_available", withUnit = false): string {
+  if (volume === null || volumeUnit !== "shares") return "Không có dữ liệu";
+  const formatted = volumeFormatter.format(volume);
+  return withUnit ? `${formatted} cổ phiếu` : formatted;
+}
 export const validObservedDate = isValidCalendarDate;
 export const compareDecimal = compareCanonicalDecimal;
 export type DetailMode = { kind: "fixture" } | { kind: "observed"; range: ObservedRange } | { kind: "latest" } | { kind: "invalid"; message: string };

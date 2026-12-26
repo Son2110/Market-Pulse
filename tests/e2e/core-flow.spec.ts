@@ -240,12 +240,13 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
       returnedRange: candles.length ? { from: range.to, to: range.to } : null, sourceAsOf: null, completeness: "unknown", selectionSemantics: "per_bar_max_collected_at_utc_microseconds_then_content_digest" } } });
   });
   const fptAsset = { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" };
-  const fptCandle = { ...candle, assetId: fptAsset.assetId, currency: "VND", unit: "VND", adjustmentBasis: "total_return_adjusted", open: "100000.5", high: "110000", low: "90000", close: "101000.123456789123456789" };
+  const fptCandle = { ...candle, assetId: fptAsset.assetId, currency: "VND", unit: "VND", adjustmentBasis: "total_return_adjusted", open: "100000.5", high: "110000", low: "90000", close: "101000.123456789123456789", volume: 12431700, volumeUnit: "shares" };
+  const fptPrevCandle = { ...fptCandle, tradingDate: "2026-10-30", providerTimeLabel: "2026-10-30 00:00:00", close: "100000.123456789123456789", volume: 9800000 };
   let basketFails = true; let basketCalls = 0;
   await page.route("**/api/observed/assets/latest?*", async route => {
     basketCalls++; if (basketFails) { await route.fulfill({ status: 503, json: { error: "observed_latest_unavailable" } }); return; }
     const symbols = (new URL(route.request().url()).searchParams.get("symbols") ?? "").split(",");
-    await route.fulfill({ json: { data: { dataset: data.dataset, items: symbols.map(symbol => symbol === "FPT" ? { symbol, asset: fptAsset, candle: fptCandle, previousCandle: null } : { symbol, asset: null, candle: null, previousCandle: null }) },
+    await route.fulfill({ json: { data: { dataset: data.dataset, items: symbols.map(symbol => symbol === "FPT" ? { symbol, asset: fptAsset, candle: fptCandle, previousCandle: fptPrevCandle } : { symbol, asset: null, candle: null, previousCandle: null }) },
       meta: { status: "available", provider: "KBS", interval: "1d", requestedSymbols: symbols, sourceAsOf: null, freshness: "unknown", completeness: "unknown", selectionSemantics: "per_symbol_max_stored_trading_date" } } });
   });
   await page.goto("/market");
@@ -278,7 +279,11 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
   const basketTable = page.getByRole("table", { name: /Giá đóng cửa đã lưu mới nhất của rổ VN30/ });
   await expect(page.getByText("Đã có dữ liệu lưu: 1/30 mã", { exact: true })).toBeVisible();
   await expect(basketTable.locator("tbody tr")).toHaveCount(30); await expect(basketTable.locator("tbody tr").first()).toContainText("FPT");
-  await expect(basketTable.locator("tbody tr").first()).toContainText(fptCandle.close); await expect(basketTable).toContainText("Chưa thu thập dữ liệu");
+  await expect(basketTable.locator("tbody tr").first()).toContainText(fptCandle.close);
+  await expect(basketTable.locator("tbody tr").first()).toContainText("+1000 VND (+1.00%)");
+  await expect(basketTable.locator("tbody tr").first()).toContainText("so với 30/10/2026");
+  await expect(basketTable.locator("tbody tr").first()).toContainText("12.431.700");
+  await expect(basketTable).toContainText("Chưa thu thập dữ liệu");
   await expect(basketTable.getByRole("link", { name: "FPT", exact: true })).toHaveAttribute("href", "/stocks/FPT?source=observed&window=latest&searchSource=observed");
   const callsBeforeFilter = basketCalls; expect(callsBeforeFilter).toBeGreaterThanOrEqual(2);
   await page.getByRole("button", { name: /^Đã có dữ liệu \(1\)$/ }).click(); await expect(basketTable.locator("tbody tr")).toHaveCount(1); expect(basketCalls).toBe(callsBeforeFilter);
@@ -378,7 +383,7 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
   await fptRow.getByRole("button", { name: "Tải lại giá FPT", exact: true }).click();
   await expect(fptRow).toContainText(`${candle.close} VND`);
   await expect(fptRow).toContainText("HOSE · Dữ liệu đã lưu");
-  await expect(fptRow).toContainText("Chưa hiển thị thay đổi / lợi nhuận");
+  await expect(fptRow).toContainText("Chưa đủ quan sát");
   await expect(fptRow).toContainText(candle.providerTimeLabel);
   await expect(fptRow).toContainText(candle.collectedAt);
   await expect(fptRow.getByRole("link", { name: "FPT ↗", exact: true })).toHaveAttribute("href", "/stocks/FPT?source=observed&window=latest&searchSource=observed");
@@ -593,7 +598,8 @@ test("real stored observed search → detail/chart/collection-status/revision �
     await expect(page.getByLabel("Từ ngày", { exact: true })).toHaveValue("2026-10-04");
     await expect(page.getByLabel("Đến ngày", { exact: true })).toHaveValue("2026-11-02");
     await expect(page.getByRole("region", { name: "Giá đóng cửa cuối khoảng có dữ liệu", exact: true })).toContainText(`${fptRevisedClose} VND`);
-    await expect(page.getByRole("region", { name: "Giá đóng cửa cuối khoảng có dữ liệu", exact: true })).toContainText("Chưa hiển thị thay đổi / lợi nhuận");
+    await expect(page.getByRole("region", { name: "Giá đóng cửa cuối khoảng có dữ liệu", exact: true })).toContainText("+1800.75 VND (+1.36%)");
+    await expect(page.getByRole("region", { name: "Giá đóng cửa cuối khoảng có dữ liệu", exact: true })).toContainText("29/10/2026");
 
     const observedChart = page.getByRole("img", { name: /^Giá đóng cửa đã lưu theo ngày, biểu đồ xấp xỉ/ });
     await expect(observedChart).toBeVisible();
@@ -680,7 +686,8 @@ test("real stored observed search → detail/chart/collection-status/revision �
     const fptWlRow = wlTable.getByRole("row", { name: /^FPT/ });
     await expect(fptWlRow).toContainText(`${fptRevisedClose} VND`);
     await expect(fptWlRow).toContainText("Quan sát: 2026-11-02");
-    await expect(fptWlRow).toContainText("Chưa hiển thị thay đổi / lợi nhuận");
+    await expect(fptWlRow).toContainText("KL: Không có dữ liệu");
+    await expect(fptWlRow).toContainText("+1800.75 VND (+1.36%)");
     await expect(fptWlRow).toContainText("2026-11-02 07:00");
     await expect(fptWlRow).toContainText(fptRevisedCollectedAt);
     await noOverflow(page);
@@ -698,6 +705,7 @@ test("real stored observed search → detail/chart/collection-status/revision �
     await page.reload();
     await expect(fptWlRow).toContainText(`${fptNewestClose} VND`);
     await expect(fptWlRow).toContainText("Quan sát: 2026-11-03");
+    await expect(fptWlRow).toContainText("+1749.075 VND (+1.30%)");
     await expect(fptWlRow).toContainText(fptNewestCollectedAt);
 
     await fptWlRow.getByRole("link", { name: "FPT ↗", exact: true }).click();
