@@ -243,11 +243,11 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
   const fptCandle = { ...candle, assetId: fptAsset.assetId, currency: "VND", unit: "VND", adjustmentBasis: "total_return_adjusted", open: "100000.5", high: "110000", low: "90000", close: "101000.123456789123456789", volume: 12431700, volumeUnit: "shares" };
   const fptPrevCandle = { ...fptCandle, tradingDate: "2026-10-30", providerTimeLabel: "2026-10-30 00:00:00", close: "100000.123456789123456789", volume: 9800000 };
   const hpgAsset = { ...fptAsset, assetId: "VN:HOSE:HPG", symbol: "HPG" };
-  const hpgCandle = { ...fptCandle, assetId: hpgAsset.assetId, tradingDate: "2026-10-30", providerTimeLabel: "2026-10-30 00:00:00", close: "24500", volume: 25000000 };
-  const hpgPrevCandle = { ...hpgCandle, tradingDate: "2026-10-29", providerTimeLabel: "2026-10-29 00:00:00", close: "25000", volume: 18000000 };
+  const hpgCandle = { ...fptCandle, assetId: hpgAsset.assetId, tradingDate: "2026-10-30", providerTimeLabel: "2026-10-30 00:00:00", open: "24900", high: "25200", low: "24400", close: "24500", volume: 25000000 };
+  const hpgPrevCandle = { ...hpgCandle, tradingDate: "2026-10-29", providerTimeLabel: "2026-10-29 00:00:00", open: "24800", high: "25300", low: "24700", close: "25000", volume: 18000000 };
   const vcbAsset = { ...fptAsset, assetId: "VN:HOSE:VCB", symbol: "VCB" };
-  const vcbCandle = { ...fptCandle, assetId: vcbAsset.assetId, close: "90000", volume: 4500000 };
-  const vcbPrevCandle = { ...vcbCandle, tradingDate: "2026-10-30", providerTimeLabel: "2026-10-30 00:00:00", close: "90000", volume: 4100000 };
+  const vcbCandle = { ...fptCandle, assetId: vcbAsset.assetId, open: "89500", high: "90500", low: "89000", close: "90000", volume: 4500000 };
+  const vcbPrevCandle = { ...vcbCandle, tradingDate: "2026-10-30", providerTimeLabel: "2026-10-30 00:00:00", open: "89800", high: "90400", low: "89500", close: "90000", volume: 4100000 };
   const basketFixture = new Map([
     ["FPT", { asset: fptAsset, candle: fptCandle, previousCandle: fptPrevCandle }],
     ["HPG", { asset: hpgAsset, candle: hpgCandle, previousCandle: hpgPrevCandle }],
