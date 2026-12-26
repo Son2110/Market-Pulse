@@ -2,7 +2,24 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
 import Watchlists from "./Watchlists.js";
 import { DEFAULT_MARKET_SOURCE } from "./market-source.js";
-import { errorMessage, fetchSearch, queryError, searchHref, searchRootHref, searchSource, type SearchResponse, type SearchResult, type SearchSource } from "./stock-search.js";
+import {
+  assetExchange,
+  availableExchanges,
+  clearRecentSearches,
+  errorMessage,
+  fetchSearch,
+  filterSearchResults,
+  queryError,
+  readRecentSearches,
+  recordRecentSearch,
+  searchHref,
+  searchRootHref,
+  searchSource,
+  type SearchExchangeFilter,
+  type SearchResponse,
+  type SearchResult,
+  type SearchSource,
+} from "./stock-search.js";
 import { detailHref } from "./observed-detail.js";
 import { overviewHref } from "./observed-market-overview.js";
 import { watchlistHref } from "./watchlist-session.js";
@@ -22,11 +39,6 @@ type SearchState =
 
 function SearchIcon() {
   return <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></svg>;
-}
-
-/** Extracts the exchange code from an asset's explicit exchange property or canonical assetId. */
-function assetExchange(asset: SearchResult["asset"]): string {
-  return asset.exchange ?? (/^VN:(HOSE|HNX|UPCOM):/.exec(asset.assetId)?.[1] ?? "HOSE");
 }
 
 function CompanyReference({ company, response }: { company: SearchResult; response: SearchResponse }) {
@@ -74,6 +86,9 @@ function SearchPage() {
   const [draft, setDraft] = useState(() => new URLSearchParams(location.search).get("q") ?? "");
   const [state, setState] = useState<SearchState>({ status: "initial" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [exchangeFilter, setExchangeFilter] = useState<SearchExchangeFilter>("ALL");
+  const [storedOnly, setStoredOnly] = useState(false);
+  const [recent, setRecent] = useState<string[]>(() => (source ? readRecentSearches(source) : []));
   const requestId = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -81,10 +96,16 @@ function SearchPage() {
   const currentSearchRef = useRef(location.search);
   currentSearchRef.current = location.search;
 
+  useEffect(() => {
+    setRecent(source ? readRecentSearches(source) : []);
+  }, [source]);
+
   const search = useCallback(async (query: string, activeSource: SearchSource | null, updateUrl = true) => {
     const id = ++requestId.current;
     controller.current?.abort();
     setSelectedId(null);
+    setExchangeFilter("ALL");
+    setStoredOnly(false);
     if (activeSource === null) {
       setState({ status: "error", query, message: "Nguồn tìm kiếm chưa hợp lệ. Chọn một nguồn bên dưới.", retry: false });
       input.current?.focus();
@@ -110,6 +131,7 @@ function SearchPage() {
     try {
       const response = await fetchSearch(query, next.signal, fetch, 10_000, activeSource);
       if (id !== requestId.current || next.signal.aborted) return;
+      setRecent(recordRecentSearch(activeSource, query));
       if (response.data.length === 0) setState({ status: "empty", query });
       else {
         setState({ status: "results", query, response });
@@ -156,10 +178,19 @@ function SearchPage() {
     void search(draft, source);
   }
 
-  const selected = state.status === "results" ? state.response.data.find((item) => item.asset.assetId === selectedId) : undefined;
+  const allResults = state.status === "results" ? state.response.data : [];
+  const exchanges = availableExchanges(allResults);
+  const storedCount = allResults.filter(item => item.hasData === true).length;
+  const filteredResults = filterSearchResults(allResults, { exchange: exchangeFilter, storedOnly: observed && storedOnly });
+  const hasFilters = exchanges.length > 1 || (observed && allResults.length > 0);
+  const selected = state.status === "results"
+    ? (filteredResults.find((item) => item.asset.assetId === selectedId) ?? filteredResults[0])
+    : undefined;
   const statusText = state.status === "initial" ? "Nhập mã hoặc tên doanh nghiệp để bắt đầu."
     : state.status === "loading" ? `Đang tìm “${state.query}”…`
-      : state.status === "results" ? `Tìm thấy ${state.response.data.length} doanh nghiệp cho “${state.query}”.`
+      : state.status === "results" ? (filteredResults.length === allResults.length
+        ? `Tìm thấy ${allResults.length} doanh nghiệp cho “${state.query}”.`
+        : `Đang hiển thị ${filteredResults.length}/${allResults.length} doanh nghiệp cho “${state.query}”.`)
         : state.status === "empty" ? `Không tìm thấy doanh nghiệp cho “${state.query}”.`
           : state.message;
 
@@ -181,21 +212,56 @@ function SearchPage() {
           <p id="query-help" className="small muted">Tìm theo mã hoặc tên, có dấu hoặc không dấu. Tối đa 100 ký tự.</p>
         </form>
         <div className="examples"><span>Thử tìm</span>{["FPT", "Vietcombank", "Hòa Phát"].map((query) => <button key={query} type="button" onClick={() => { setDraft(query); void search(query, source); }}>{query}</button>)}</div>
+        {source && recent.length > 0 && (
+          <div className="recent-searches" role="group" aria-label="Tìm kiếm gần đây">
+            <span className="small muted">Gần đây</span>
+            {recent.map((item) => (
+              <button key={item} type="button" className="recent-chip" aria-label={`Tìm lại ${item}`} onClick={() => { setDraft(item); void search(item, source); }}>{item}</button>
+            ))}
+            <button type="button" className="recent-clear" onClick={() => setRecent(clearRecentSearches(source))}>Xóa lịch sử</button>
+          </div>
+        )}
       </section>
 
       <div className="workspace">
         <section className="results-section" aria-labelledby="results-heading" aria-busy={state.status === "loading"}>
-          <div className="results-heading"><h2 id="results-heading">{state.status === "results" ? <>Kết quả cho <span>“{state.query}”</span></> : "Kết quả tìm kiếm"}</h2>{state.status === "results" && <span className="small muted">{state.response.data.length} doanh nghiệp</span>}</div>
+          <div className="results-heading"><h2 id="results-heading">{state.status === "results" ? <>Kết quả cho <span>“{state.query}”</span></> : "Kết quả tìm kiếm"}</h2>{state.status === "results" && <span className="small muted">{filteredResults.length === allResults.length ? `${allResults.length} doanh nghiệp` : `${filteredResults.length}/${allResults.length} doanh nghiệp`}</span>}</div>
           <p id="search-status" className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusText}</p>
           {state.status === "results" ? <>
-            <ul className="result-list">{state.response.data.map((company) => {
-              const selected = company.asset.assetId === selectedId;
-              const exchange = assetExchange(company.asset);
-              const dataBadge = observed && company.hasData !== undefined ? (company.hasData ? " · Đã có dữ liệu lưu" : " · Chưa thu thập dữ liệu") : "";
-              return <li key={company.asset.assetId}><button className={`result-card${selected ? " selected" : ""}`} type="button" aria-pressed={selected} aria-label={`Xem thông tin ${company.asset.symbol} — ${company.companyName}`} onClick={() => setSelectedId(company.asset.assetId)}>
-                <span className="result-symbol">{company.asset.symbol}</span><span className="result-info"><span className="company-name">{company.companyName}</span><span className="small muted">{exchange} · Cổ phiếu{dataBadge}</span></span><span className="result-action">{selected ? "Đang xem" : "Xem thông tin"}<span aria-hidden="true">{selected ? " ✓" : " →"}</span></span>
-              </button></li>;
-            })}</ul>
+            {hasFilters && (
+              <div className="search-filters">
+                {exchanges.length > 1 && (
+                  <div className="filter-group" role="group" aria-label="Lọc theo sàn">
+                    <button type="button" className="secondary-button" aria-pressed={exchangeFilter === "ALL"} onClick={() => setExchangeFilter("ALL")}>Tất cả sàn</button>
+                    {exchanges.map((ex) => (
+                      <button key={ex} type="button" className="secondary-button" aria-pressed={exchangeFilter === ex} onClick={() => setExchangeFilter(ex)}>{ex}</button>
+                    ))}
+                  </div>
+                )}
+                {observed && (
+                  <div className="filter-group" role="group" aria-label="Lọc theo trạng thái dữ liệu">
+                    <button type="button" className="secondary-button" aria-pressed={!storedOnly} onClick={() => setStoredOnly(false)}>Tất cả ({allResults.length})</button>
+                    <button type="button" className="secondary-button" aria-pressed={storedOnly} onClick={() => setStoredOnly(true)}>Đã có dữ liệu lưu ({storedCount})</button>
+                  </div>
+                )}
+              </div>
+            )}
+            {filteredResults.length === 0 ? (
+              <div className="state-panel" role="status">
+                <h3>Không có mã khớp bộ lọc hiện tại</h3>
+                <p className="small muted">Vẫn còn {allResults.length} kết quả cho “{state.query}”.</p>
+                <button type="button" className="secondary-button" onClick={() => { setExchangeFilter("ALL"); setStoredOnly(false); }}>Xóa bộ lọc</button>
+              </div>
+            ) : (
+              <ul className="result-list">{filteredResults.map((company) => {
+                const isSelected = company.asset.assetId === selected?.asset.assetId;
+                const exchange = assetExchange(company.asset);
+                const dataBadge = observed && company.hasData !== undefined ? (company.hasData ? " · Đã có dữ liệu lưu" : " · Chưa thu thập dữ liệu") : "";
+                return <li key={company.asset.assetId}><button className={`result-card${isSelected ? " selected" : ""}`} type="button" aria-pressed={isSelected} aria-label={`Xem thông tin ${company.asset.symbol} — ${company.companyName}`} onClick={() => setSelectedId(company.asset.assetId)}>
+                  <span className="result-symbol">{company.asset.symbol}</span><span className="result-info"><span className="company-name">{company.companyName}</span><span className="small muted">{exchange} · Cổ phiếu{dataBadge}</span></span><span className="result-action">{isSelected ? "Đang xem" : "Xem thông tin"}<span aria-hidden="true">{isSelected ? " ✓" : " →"}</span></span>
+                </button></li>;
+              })}</ul>
+            )}
             <p className="scope-note">{observed ? "Danh mục tham chiếu gồm các cổ phiếu đã đăng ký trong registry; mỗi kết quả ghi rõ đã có dữ liệu lưu hay chưa thu thập dữ liệu. Chi tiết tìm khoảng 30 ngày lịch kết thúc ở ngày có quan sát đã lưu lớn nhất; không xác nhận giá hiện tại hoặc độ mới." : "Chỉ 10 mã trong danh mục demo. Chọn doanh nghiệp rồi mở chi tiết & biểu đồ ngày."}</p>
           </> : <div className={`state-panel ${state.status === "error" ? "error-panel" : ""}`}>
             <span className={`state-icon ${state.status === "loading" ? "loading-icon" : ""}`} aria-hidden="true"><SearchIcon /></span>

@@ -3,7 +3,15 @@ import { afterEach, test } from "node:test";
 import { readFileSync } from "node:fs";
 import { AccountSession, SESSION_KEY, type SessionStorage } from "../src/auth-session.js";
 import { fetchWatchlist, mutateWatchlist, isWatchlist, isWatchlistsResponse, watchlistName, WATCHLIST_SYMBOLS, WatchlistError, type Watchlist } from "../src/watchlist-api.js";
-import { WatchlistSession, watchlistHref, watchlistMode, type WatchlistServices } from "../src/watchlist-session.js";
+import {
+  WatchlistSession,
+  sortWatchlistSymbols,
+  watchlistHref,
+  watchlistMode,
+  watchlistObservedSummary,
+  type WatchlistRowState,
+  type WatchlistServices,
+} from "../src/watchlist-session.js";
 import { ObservedError, type ObservedCandle, type ObservedLatestBatch } from "../src/observed-detail.js";
 import type { HistoryResponse } from "../src/stock-detail.js";
 import type { SearchResponse, SearchSource } from "../src/stock-search.js";
@@ -312,4 +320,36 @@ test("observed watchlist loads multiple registered equities in a single batch ca
     assert.match(env.manager.state.rows.VCB.message, /Chưa có quan sát VCB đã lưu/u);
     assert.equal(env.manager.state.rows.HPG.phase, "unsupported");
   } finally { env.stop(); }
+});
+
+test("watchlistObservedSummary and sortWatchlistSymbols summarize mixed dates and rank deterministically", () => {
+  const mkCandle = (tradingDate: string, close: string, volume: number | null, adjustmentBasis = "total_return_adjusted") => ({
+    tradingDate,
+    close,
+    volume,
+    volumeUnit: volume === null ? "not_available" : "shares",
+    adjustmentBasis,
+  }) as unknown as ObservedCandle;
+  const rows: Record<string, WatchlistRowState> = {
+    FPT: { phase: "ready", response: null, observedResponse: null, observedCandle: mkCandle("2026-11-02", "105", 1000), observedPreviousCandle: mkCandle("2026-10-30", "100", 900), message: "" },
+    HPG: { phase: "ready", response: null, observedResponse: null, observedCandle: mkCandle("2026-10-30", "98", 5000), observedPreviousCandle: mkCandle("2026-10-29", "100", 4000), message: "" },
+    VCB: { phase: "ready", response: null, observedResponse: null, observedCandle: mkCandle("2026-11-02", "90", null), observedPreviousCandle: mkCandle("2026-10-30", "90", null), message: "" },
+    ACB: { phase: "ready", response: null, observedResponse: null, observedCandle: mkCandle("2026-11-02", "25", 2000), observedPreviousCandle: null, message: "" },
+    SHS: { phase: "ready", response: null, observedResponse: null, observedCandle: null, observedPreviousCandle: null, message: "" },
+  };
+  const symbols = ["HPG", "SHS", "VCB", "ACB", "FPT"];
+  assert.deepEqual(watchlistObservedSummary(symbols, rows), {
+    stored: 4,
+    advancing: 1,
+    declining: 1,
+    unchanged: 1,
+    noChangeData: 1,
+    uncollected: 1,
+    total: 5,
+    dateRange: { first: "2026-10-30", last: "2026-11-02" },
+    hasMixedDates: true,
+  });
+  assert.deepEqual(sortWatchlistSymbols(symbols, rows, "saved"), ["HPG", "SHS", "VCB", "ACB", "FPT"]);
+  assert.deepEqual(sortWatchlistSymbols(symbols, rows, "changePercent"), ["FPT", "VCB", "HPG", "ACB", "SHS"]);
+  assert.deepEqual(sortWatchlistSymbols(symbols, rows, "volume"), ["HPG", "ACB", "FPT", "SHS", "VCB"]);
 });

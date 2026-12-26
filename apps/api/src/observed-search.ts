@@ -67,21 +67,31 @@ export class ObservedSearchService implements ObservedSearchReader {
       byId.set(document._id, validatedObservedAsset(profile.symbol, document, this.registry));
     }
     const normalized = normalizeSearchText(query);
-    const data: ObservedSearchResponse["data"] = [];
+    const ranked: { tier: number; hasData: boolean; item: ObservedSearchResponse["data"][number] }[] = [];
     let dataset: Dataset | null = null;
     for (const { profile, entry } of this.entries) {
       const stored = byId.get(profile.assetId) ?? null;
       if (stored) dataset ??= stored.dataset;
-      if ([entry.symbol, entry.companyName, ...entry.aliases].some(term => normalizeSearchText(term).includes(normalized))) {
-        data.push({
-          asset: stored ? stored.asset : canonicalObservedEquityAsset(profile),
-          companyName: entry.companyName,
-          aliases: [...entry.aliases],
+      const normalizedSymbol = normalizeSearchText(entry.symbol);
+      const isMatch = normalizedSymbol.includes(normalized)
+        || [entry.companyName, ...entry.aliases].some(term => normalizeSearchText(term).includes(normalized));
+      if (isMatch) {
+        const tier = normalizedSymbol === normalized ? 0 : normalizedSymbol.startsWith(normalized) ? 1 : 2;
+        ranked.push({
+          tier,
           hasData: Boolean(stored),
-          reference: { origin: "curated_reference", officialSources: [...entry.officialSources], reviewedOn: entry.reviewedOn },
+          item: {
+            asset: stored ? stored.asset : canonicalObservedEquityAsset(profile),
+            companyName: entry.companyName,
+            aliases: [...entry.aliases],
+            hasData: Boolean(stored),
+            reference: { origin: "curated_reference", officialSources: [...entry.officialSources], reviewedOn: entry.reviewedOn },
+          },
         });
       }
     }
+    ranked.sort((a, b) => (a.tier - b.tier) || (Number(b.hasData) - Number(a.hasData)) || a.item.asset.symbol.localeCompare(b.item.asset.symbol));
+    const data = ranked.map(entry => entry.item);
     return {
       data,
       meta: { scope: "stored observed equities", label: `STORED OBSERVED ASSET CATALOG — COVERAGE LIMITED TO ${this.coverage.join(", ")}`, provider: "KBS",

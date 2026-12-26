@@ -1,6 +1,7 @@
 import type { AccountSession, AccountState } from "./auth-session.js";
 import { DEFAULT_MARKET_SOURCE } from "./market-source.js";
-import { fetchObservedHistory, fetchObservedLatestBatch, fetchObservedLatestWindow, observedErrorMessage, type ObservedCandle, type ObservedHistory } from "./observed-detail.js";
+import { fetchObservedHistory, fetchObservedLatestBatch, fetchObservedLatestWindow, observedCloseChange, observedErrorMessage, type ObservedCandle, type ObservedCloseChange, type ObservedHistory } from "./observed-detail.js";
+import { compareExactReturn } from "./observed-hot-basket.js";
 import { fetchHistory, detailErrorMessage, type HistoryResponse } from "./stock-detail.js";
 import { fetchSearch, errorMessage, queryError, type SearchResponse, type SearchSource } from "./stock-search.js";
 import { DEFAULT_SYMBOL_REGISTRY, equityProfile, type SymbolRegistry } from "./symbol-registry.js";
@@ -35,6 +36,100 @@ export interface WatchlistServices {
   observedLatestWindow?: typeof fetchObservedLatestWindow; observedHistory?: typeof fetchObservedHistory;
   observedLatestBatch?: typeof fetchObservedLatestBatch;
 }
+export type WatchlistSortKey = "saved" | "changePercent" | "volume";
+export interface WatchlistObservedSummary {
+  stored: number;
+  advancing: number;
+  declining: number;
+  unchanged: number;
+  noChangeData: number;
+  uncollected: number;
+  total: number;
+  dateRange: { first: string; last: string } | null;
+  hasMixedDates: boolean;
+}
+
+function rowObservedDelta(row: WatchlistRowState | undefined): ObservedCloseChange | null {
+  if (!row || row.phase !== "ready" || !row.observedCandle || !row.observedPreviousCandle) return null;
+  const basis: string | undefined = row.observedCandle.adjustmentBasis;
+  const prevBasis: string | undefined = row.observedPreviousCandle.adjustmentBasis;
+  if (basis === "unknown" || basis === "not_applicable") return null;
+  if (prevBasis === "unknown" || prevBasis === "not_applicable") return null;
+  if (basis !== undefined && prevBasis !== undefined && basis !== prevBasis) return null;
+  return observedCloseChange(row.observedCandle.close, row.observedPreviousCandle.close);
+}
+
+const rowHasVolume = (row: WatchlistRowState | undefined): row is WatchlistRowState & { observedCandle: ObservedCandle & { volume: number; volumeUnit: "shares" } } =>
+  !!row && row.phase === "ready" && !!row.observedCandle && row.observedCandle.volume !== null && row.observedCandle.volumeUnit === "shares";
+
+/** Summarizes loaded observed watchlist rows without assuming uncollected or unloaded symbols. */
+export function watchlistObservedSummary(
+  symbols: readonly string[],
+  rows: Record<string, WatchlistRowState>,
+): WatchlistObservedSummary {
+  let stored = 0;
+  let advancing = 0;
+  let declining = 0;
+  let unchanged = 0;
+  let noChangeData = 0;
+  let uncollected = 0;
+  const dates = new Set<string>();
+  for (const symbol of symbols) {
+    const row = rows[symbol];
+    if (!row || row.phase !== "ready" || !row.observedCandle) {
+      uncollected++;
+      continue;
+    }
+    stored++;
+    dates.add(row.observedCandle.tradingDate);
+    const delta = rowObservedDelta(row);
+    if (!delta) noChangeData++;
+    else if (delta.direction === "up") advancing++;
+    else if (delta.direction === "down") declining++;
+    else unchanged++;
+  }
+  const sortedDates = [...dates].sort();
+  return {
+    stored,
+    advancing,
+    declining,
+    unchanged,
+    noChangeData,
+    uncollected,
+    total: symbols.length,
+    dateRange: sortedDates.length > 0 ? { first: sortedDates[0]!, last: sortedDates[sortedDates.length - 1]! } : null,
+    hasMixedDates: sortedDates.length > 1,
+  };
+}
+
+/** Sorts observed watchlist symbols deterministically, keeping missing/unloaded rows last. */
+export function sortWatchlistSymbols(
+  symbols: readonly string[],
+  rows: Record<string, WatchlistRowState>,
+  sort: WatchlistSortKey,
+): string[] {
+  if (sort === "saved") return [...symbols];
+  return [...symbols].sort((a, b) => {
+    const ra = rows[a];
+    const rb = rows[b];
+    if (sort === "volume") {
+      const aHas = rowHasVolume(ra);
+      const bHas = rowHasVolume(rb);
+      if (aHas !== bHas) return aHas ? -1 : 1;
+      if (!aHas || !bHas) return a.localeCompare(b);
+      return (rb.observedCandle.volume - ra.observedCandle.volume) || a.localeCompare(b);
+    }
+    const da = rowObservedDelta(ra);
+    const db = rowObservedDelta(rb);
+    if ((da !== null) !== (db !== null)) return da !== null ? -1 : 1;
+    if (!da || !db) return a.localeCompare(b);
+    return compareExactReturn(
+      { close: rb!.observedCandle!.close, previousClose: rb!.observedPreviousCandle!.close },
+      { close: ra!.observedCandle!.close, previousClose: ra!.observedPreviousCandle!.close },
+    ) || a.localeCompare(b);
+  });
+}
+
 export class WatchlistSession {
   state = empty();
   private listeners = new Set<(state: WatchlistState) => void>();

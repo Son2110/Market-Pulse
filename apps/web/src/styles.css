@@ -353,3 +353,15 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
   .index-table th, .index-table td { padding: 13px 5px; }
   .latest-tag { display: block; width: fit-content; margin: 5px 0 0; }
 }
+.recent-searches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.recent-chip { background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 5px 11px; font-size: 12px; max-width: 100%; overflow-wrap: anywhere; cursor: pointer; }
+.recent-chip:hover { border-color: var(--green); color: var(--green); }
+.recent-clear { background: transparent; border: 0; padding: 5px 6px; font-size: 12px; color: var(--muted); text-decoration: underline; cursor: pointer; }
+.search-filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 0 0 14px; min-width: 0; }
+.filter-group { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.filter-group .secondary-button, .wl-sort .secondary-button { margin-top: 0; padding: 7px 11px; font-size: 12px; }
+.filter-group button[aria-pressed="true"], .wl-sort button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: white; }
+.wl-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px; margin: 16px 24px; border: 1px solid var(--border); border-radius: 8px; background: #fbfcfa; min-width: 0; }
+@media (max-width: 520px) { .wl-summary { margin: 16px 18px; } }
+.wl-summary-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-variant-numeric: tabular-nums; }
+.wl-sort { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
