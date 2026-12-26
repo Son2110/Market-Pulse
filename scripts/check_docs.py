@@ -87,7 +87,13 @@ def check_link(source: Path, target: str, root: Path) -> bool | None:
     if not path_text:
         return None
     # Markdown paths use forward slashes on every platform.
-    destination = (root / path_text.lstrip("/")) if path_text.startswith("/") else (source.parent / path_text)
+    if path_text.startswith("/"):
+        destination = root / path_text.lstrip("/")
+        # Allow Vite public/ root-relative assets referenced from app HTML entrypoints.
+        if not destination.exists() and source.suffix.lower() in HTML_FILES:
+            destination = source.parent / "public" / path_text.lstrip("/")
+    else:
+        destination = source.parent / path_text
     return destination.exists()
 
 

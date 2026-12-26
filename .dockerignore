@@ -12,3 +12,5 @@
 _site
 .venv
 *.log
+test-results
+playwright-report
