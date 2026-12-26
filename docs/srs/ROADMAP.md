@@ -1,4 +1,4 @@
-# MarketPulse VN — Active 4-Phase Roadmap
+# MarketPulse VN — Active Roadmap
 
 > **Tài liệu nguồn sự thật hiện hành.** Lịch sử các giai đoạn trước (A1–A4, P1–P6) được lưu tại [docs/ROADMAP.md](../ROADMAP.md).
 
@@ -13,14 +13,15 @@
 | **5** | `packages/contracts` giữ nguyên JSON Schema + Ajv (0 dependency mới); Phase 4 SPA routing dùng `react-router`. | Monorepo packages & `apps/web` |
 | **6** | Thực thi **tuần tự nghiêm ngặt: Phase 1 → Phase 2 → Phase 3 → Phase 4**. | Quy trình triển khai |
 
-## 2. Lộ trình thực thi 4 pha nối tiếp
+## 2. Lộ trình thực thi các pha nối tiếp
 
 | Pha | Mục tiêu & Deliverables chính | Tiêu chí nghiệm thu (Gate) |
 |---|---|---|
 | **Phase 1** *(merged)* | Hợp nhất SRS vào `docs/srs/` (PR #58), bổ sung `@marketpulse/contracts` (0 dep mới), single-source symbol registry và semver source validation (PR #59). | Hoàn tất & merged trên `main`. |
 | **Phase 2** *(merged)* | Tách `watchlists` khỏi fixture, batch API `GET /api/observed/assets/latest?symbols=…`, 90-day partial TTL + batch `progress()` (PR #60), tách `app/` composition, shared `toMongoJsonSchema` & 5 domain barrels (PR #61). | Hoàn tất & merged trên `main`. |
 | **Phase 3** *(merged)* | **PR 3A (merged, #62):** mở rộng `eod_runner.py` / `eod_cli.py` (`--basket`, `--symbols`, `--delay-seconds`, `--continue-on-symbol-error`, `--lock-file`). **PR 3B (merged, #63):** biểu đồ SVG VN-Index trên `/market` và bảng snapshot VN30. **PR 3C (merged, #64):** audit KBS `volume` (`shares`) & `adjustmentBasis` (`total_return_adjusted`), cập nhật schema/contracts/collector/API (`previousCandle` trên `/latest`). Còn mở: cổng quyền dữ liệu thật & lịch chạy. | Offline unit/contract tests pass; live run chờ cổng nguồn/quyền KBS. |
-| **Phase 4** *(hoàn tất code)* | **PR 4A (merged, #65):** hiển thị trung thực Volume (`shares`) và `change`/`change%` trên Detail, Overview VN30 snapshot và Watchlist. **PR 4B (merged, #66):** chuyển SPA sang `react-router` v7 và opt-in `DEFAULT_MARKET_SOURCE=observed`. **PR 4C:** multi-stage non-root Dockerfiles (`api`, `web` Nginx + runtime `/env-config.js`, `collector`) và cập nhật `compose.yaml`. | E2E Playwright desktop (`1440px`) + mobile (`320px`) và Compose production-like check. |
+| **Phase 4** *(merged)* | **PR 4A (merged, #65):** hiển thị trung thực Volume (`shares`) và `change`/`change%` trên Detail, Overview VN30 snapshot và Watchlist. **PR 4B (merged, #66):** chuyển SPA sang `react-router` v7 và opt-in `DEFAULT_MARKET_SOURCE=observed`. **PR 4C (merged, #67):** multi-stage non-root Dockerfiles (`api`, `web` Nginx + runtime `/env-config.js`, `collector`) và cập nhật `compose.yaml`. | Hoàn tất & merged trên `main`. |
+| **Phase 5** *(đang triển khai)* | **PR 5A:** bổ sung độ rộng rổ VN30 đã lưu, Top 5 biến động (tăng/giảm/khối lượng) và bảng VN30 sắp xếp đa cột trên `/market?source=observed` từ 1 batch request hiện có; đồng bộ `PRD.md`. **PR 5B:** xếp hạng/lọc Search (`hasData`, sàn) và hoàn thiện Watchlists. | Unit tests (`BigInt` exact sort/breadth/movers), Playwright E2E `1440px` + `320px`, CI xanh. |
 
 ## 3. Các cổng bên ngoài còn mở (External Gates)
 

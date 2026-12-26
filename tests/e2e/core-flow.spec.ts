@@ -242,11 +242,25 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
   const fptAsset = { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" };
   const fptCandle = { ...candle, assetId: fptAsset.assetId, currency: "VND", unit: "VND", adjustmentBasis: "total_return_adjusted", open: "100000.5", high: "110000", low: "90000", close: "101000.123456789123456789", volume: 12431700, volumeUnit: "shares" };
   const fptPrevCandle = { ...fptCandle, tradingDate: "2026-10-30", providerTimeLabel: "2026-10-30 00:00:00", close: "100000.123456789123456789", volume: 9800000 };
+  const hpgAsset = { ...fptAsset, assetId: "VN:HOSE:HPG", symbol: "HPG" };
+  const hpgCandle = { ...fptCandle, assetId: hpgAsset.assetId, tradingDate: "2026-10-30", providerTimeLabel: "2026-10-30 00:00:00", open: "24900", high: "25200", low: "24400", close: "24500", volume: 25000000 };
+  const hpgPrevCandle = { ...hpgCandle, tradingDate: "2026-10-29", providerTimeLabel: "2026-10-29 00:00:00", open: "24800", high: "25300", low: "24700", close: "25000", volume: 18000000 };
+  const vcbAsset = { ...fptAsset, assetId: "VN:HOSE:VCB", symbol: "VCB" };
+  const vcbCandle = { ...fptCandle, assetId: vcbAsset.assetId, open: "89500", high: "90500", low: "89000", close: "90000", volume: 4500000 };
+  const vcbPrevCandle = { ...vcbCandle, tradingDate: "2026-10-30", providerTimeLabel: "2026-10-30 00:00:00", open: "89800", high: "90400", low: "89500", close: "90000", volume: 4100000 };
+  const basketFixture = new Map([
+    ["FPT", { asset: fptAsset, candle: fptCandle, previousCandle: fptPrevCandle }],
+    ["HPG", { asset: hpgAsset, candle: hpgCandle, previousCandle: hpgPrevCandle }],
+    ["VCB", { asset: vcbAsset, candle: vcbCandle, previousCandle: vcbPrevCandle }],
+  ]);
   let basketFails = true; let basketCalls = 0;
   await page.route("**/api/observed/assets/latest?*", async route => {
     basketCalls++; if (basketFails) { await route.fulfill({ status: 503, json: { error: "observed_latest_unavailable" } }); return; }
     const symbols = (new URL(route.request().url()).searchParams.get("symbols") ?? "").split(",");
-    await route.fulfill({ json: { data: { dataset: data.dataset, items: symbols.map(symbol => symbol === "FPT" ? { symbol, asset: fptAsset, candle: fptCandle, previousCandle: fptPrevCandle } : { symbol, asset: null, candle: null, previousCandle: null }) },
+    await route.fulfill({ json: { data: { dataset: data.dataset, items: symbols.map(symbol => {
+      const entry = basketFixture.get(symbol);
+      return entry ? { symbol, ...entry } : { symbol, asset: null, candle: null, previousCandle: null };
+    }) },
       meta: { status: "available", provider: "KBS", interval: "1d", requestedSymbols: symbols, sourceAsOf: null, freshness: "unknown", completeness: "unknown", selectionSemantics: "per_symbol_max_stored_trading_date" } } });
   });
   await page.goto("/market");
@@ -277,7 +291,20 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
   await expect(page.getByRole("heading", { name: "Chưa thể đọc snapshot VN30", exact: true })).toBeVisible();
   basketFails = false; await page.getByRole("button", { name: "Thử lại bảng VN30", exact: true }).click();
   const basketTable = page.getByRole("table", { name: /Giá đóng cửa đã lưu mới nhất của rổ VN30/ });
-  await expect(page.getByText("Đã có dữ liệu lưu: 1/30 mã", { exact: true })).toBeVisible();
+  await expect(page.getByText("Đã có dữ liệu lưu: 3/30 mã", { exact: true })).toBeVisible();
+  const breadthRegion = page.getByRole("region", { name: "Độ rộng rổ VN30 đã lưu", exact: true });
+  await expect(breadthRegion).toContainText("không đại diện toàn sàn HOSE");
+  await expect(breadthRegion).toContainText("30/10/2026 – 02/11/2026");
+  await expect(breadthRegion.locator(".breadth-counts dd")).toHaveText(["1", "1", "1", "0"]);
+  const moversRegion = page.getByRole("region", { name: "Biến động nổi bật rổ VN30", exact: true });
+  await expect(moversRegion.locator(".movers-item")).toHaveCount(1);
+  await expect(moversRegion.locator(".movers-item").first()).toContainText("FPT");
+  await moversRegion.getByRole("button", { name: "Giảm mạnh nhất", exact: true }).click();
+  await expect(moversRegion.locator(".movers-item")).toHaveCount(1);
+  await expect(moversRegion.locator(".movers-item").first()).toContainText("HPG");
+  await moversRegion.getByRole("button", { name: "Khối lượng cao nhất", exact: true }).click();
+  await expect(moversRegion.locator(".movers-item").nth(0)).toContainText("HPG");
+  await expect(moversRegion.locator(".movers-item").nth(1)).toContainText("FPT");
   await expect(basketTable.locator("tbody tr")).toHaveCount(30); await expect(basketTable.locator("tbody tr").first()).toContainText("FPT");
   await expect(basketTable.locator("tbody tr").first()).toContainText(fptCandle.close);
   await expect(basketTable.locator("tbody tr").first()).toContainText("+1000 VND (+1.00%)");
@@ -286,7 +313,11 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
   await expect(basketTable).toContainText("Chưa thu thập dữ liệu");
   await expect(basketTable.getByRole("link", { name: "FPT", exact: true })).toHaveAttribute("href", "/stocks/FPT?source=observed&window=latest&searchSource=observed");
   const callsBeforeFilter = basketCalls; expect(callsBeforeFilter).toBeGreaterThanOrEqual(2);
-  await page.getByRole("button", { name: /^Đã có dữ liệu \(1\)$/ }).click(); await expect(basketTable.locator("tbody tr")).toHaveCount(1); expect(basketCalls).toBe(callsBeforeFilter);
+  const volumeHeader = basketTable.locator("thead th", { hasText: "Khối lượng (cp)" });
+  await volumeHeader.getByRole("button").click();
+  await expect(volumeHeader).toHaveAttribute("aria-sort", "descending");
+  await expect(basketTable.locator("tbody tr").first()).toContainText("HPG");
+  await page.getByRole("button", { name: /^Đã có dữ liệu \(3\)$/ }).click(); await expect(basketTable.locator("tbody tr")).toHaveCount(3); expect(basketCalls).toBe(callsBeforeFilter);
   await expect(page.getByRole("complementary", { name: "Nguồn & phạm vi", exact: true })).toContainText("04/10/2026 – 02/11/2026");
   await expect(page.getByRole("navigation", { name: "Điều hướng chính", exact: true }).getByRole("link", { name: "Tra cứu cổ phiếu", exact: true })).toHaveAttribute("href", "/?source=observed");
   await expect(page.getByRole("link", { name: /Mở trang tra cứu/ })).toHaveAttribute("href", "/?source=observed");
