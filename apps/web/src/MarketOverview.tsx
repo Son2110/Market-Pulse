@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
 import ObservedMarketOverview, { OverviewSourceLinks } from "./ObservedMarketOverview.js";
-import { overviewMode } from "./observed-market-overview.js";
+import { overviewHref, overviewMode } from "./observed-market-overview.js";
+import { DEFAULT_MARKET_SOURCE } from "./market-source.js";
+import { searchRootHref } from "./stock-search.js";
+import { watchlistHref } from "./watchlist-session.js";
 import SiteHeader from "./SiteHeader.js";
 import { FixtureIndexChart } from "./IndexCharts.js";
 import { fetchIndexHistory, indexClosingSummary, indexErrorMessage, type IndexHistoryResponse } from "./market-overview.js";
@@ -79,7 +83,7 @@ function FixtureMarketOverview() {
   const statusText = state.status === "loading" ? "Đang tải các quan sát VN-Index…" : state.status === "error" ? state.message
     : response?.data.candles.length ? `Đã tải ${response.data.candles.length} quan sát VN-Index.` : "Chưa có dữ liệu ngày cho VN-Index.";
   return <>
-    <a className="skip-link" href="#main">Đến nội dung tổng quan</a><SiteHeader active="market" />
+    <a className="skip-link" href="#main">Đến nội dung tổng quan</a><SiteHeader active="market" marketHref={overviewHref("fixture")} searchHref={searchRootHref("fixture")} watchlistHref={watchlistHref("fixture")} accountHref={DEFAULT_MARKET_SOURCE === "observed" ? "/account?source=fixture" : "/account"} />
     <main id="main" className="page overview-page">
       <div className="overview-heading"><div><h1>Tổng quan thị trường</h1><p className="intro">VN-Index · Dữ liệu ngày minh họa</p></div><OverviewSourceLinks selected="fixture" /></div>
       <div className="demo-notice overview-notice"><span aria-hidden="true">ⓘ</span><div><strong>Dữ liệu minh họa — không phải dữ liệu thị trường</strong><p>Fixture tổng hợp dùng cho bản demo. Độ mới chưa xác định; không phải mức chỉ số hiện tại.</p></div></div>
@@ -89,13 +93,14 @@ function FixtureMarketOverview() {
           : state.status === "error" ? <section className="state-panel error-panel overview-state" role="alert"><h2>Chưa thể tải VN-Index</h2><p>{state.message}</p><button className="secondary-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Thử lại</button></section>
             : response && <div className="overview-workspace"><div className="overview-main-column">{response.data.candles.length ? <><IndexSummary response={response} /><FixtureIndexChart candles={response.data.candles} /><IndexObservations response={response} /></> : <section className="detail-card state-panel overview-state"><h2>Chưa có dữ liệu ngày</h2><p>VN-Index đã được nhận diện, nhưng chưa có quan sát trong kết quả. Chưa có mức đóng cửa hay thay đổi để hiển thị.</p><button className="secondary-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Tải lại</button></section>}</div><IndexSource response={response} /></div>}
       </div>
-      <section className="detail-card overview-search-card" aria-labelledby="search-link-heading"><div><p className="eyebrow">Điều hướng tra cứu</p><h2 id="search-link-heading">Tra cứu cổ phiếu</h2><p className="small muted">Tìm kiếm và mở chi tiết từng doanh nghiệp trong danh mục 10 mã demo.</p></div><a className="detail-link" href="/">Mở trang tra cứu <span aria-hidden="true">→</span></a></section>
+      <section className="detail-card overview-search-card" aria-labelledby="search-link-heading"><div><p className="eyebrow">Điều hướng tra cứu</p><h2 id="search-link-heading">Tra cứu cổ phiếu</h2><p className="small muted">Tìm kiếm và mở chi tiết từng doanh nghiệp trong danh mục 10 mã demo.</p></div><Link className="detail-link" to={searchRootHref("fixture")}>Mở trang tra cứu <span aria-hidden="true">→</span></Link></section>
     </main>
     <footer className="site-footer"><div><span className="footer-brand">MarketPulse VN</span><p>Thông tin chỉ phục vụ minh họa và nghiên cứu, không phải lời khuyên đầu tư.</p></div></footer>
   </>;
 }
 
 export default function MarketOverview() {
-  const mode = overviewMode(window.location.search);
-  return mode.kind === "fixture" ? <FixtureMarketOverview /> : <ObservedMarketOverview key={window.location.search} mode={mode} />;
+  const location = useLocation();
+  const mode = overviewMode(location.search);
+  return mode.kind === "fixture" ? <FixtureMarketOverview /> : <ObservedMarketOverview key={location.search} mode={mode} />;
 }

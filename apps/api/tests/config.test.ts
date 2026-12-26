@@ -28,6 +28,19 @@ test("API defaults use local MongoDB and Redis with bounded retries", () => {
   assert.equal(config.dependencyTimeoutMs, 1000);
 });
 
+test("default market source defaults to fixture and fails closed when observed reads are disabled", () => {
+  assert.equal(readConfig({}).defaultMarketSource, "fixture");
+  assert.equal(readConfig({ DEFAULT_MARKET_SOURCE: "fixture" }).defaultMarketSource, "fixture");
+  const observed = readConfig({ DEFAULT_MARKET_SOURCE: "observed", OBSERVED_READS_ENABLED: "true" });
+  assert.equal(observed.defaultMarketSource, "observed");
+  assert.equal(observed.observedReadsEnabled, true);
+  assert.throws(() => readConfig({ DEFAULT_MARKET_SOURCE: "observed" }), /DEFAULT_MARKET_SOURCE=observed requires OBSERVED_READS_ENABLED=true/);
+  assert.throws(() => readConfig({ DEFAULT_MARKET_SOURCE: "observed", OBSERVED_READS_ENABLED: "false" }), /DEFAULT_MARKET_SOURCE=observed requires OBSERVED_READS_ENABLED=true/);
+  for (const value of ["", "FIXTURE", "observed ", "live"]) {
+    assert.throws(() => readConfig({ DEFAULT_MARKET_SOURCE: value }), /Invalid DEFAULT_MARKET_SOURCE configuration/);
+  }
+});
+
 test("invalid ports and dependency URLs are rejected without echoing values", () => {
   assert.throws(() => readConfig({ PORT: "99999" }), /Invalid PORT configuration/);
   assert.throws(() => readConfig({ MONGODB_URL: "not-a-url" }), /Invalid MONGODB_URL configuration/);

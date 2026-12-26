@@ -68,6 +68,7 @@ const server = createServer(
         queueReady: Boolean(ingestionQueue?.raw.isReady),
         observedEnabled: config.observedReadsEnabled, goldEnabled: config.goldReadsEnabled,
         ingestionEnabled: Boolean(config.ingestionSecret), ingestionInitialized: ingestionReady, shuttingDown,
+        defaultMarketSource: config.defaultMarketSource,
       });
     },
     applicationReady: () =>

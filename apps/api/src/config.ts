@@ -1,3 +1,5 @@
+export type MarketSource = "fixture" | "observed";
+
 export interface ApiConfig {
   port: number;
   host: string;
@@ -12,6 +14,7 @@ export interface ApiConfig {
   ingestionSecret?: string;
   observedReadsEnabled: boolean;
   goldReadsEnabled: boolean;
+  defaultMarketSource: MarketSource;
 }
 
 function integerSetting(name: string, value: string | undefined, fallback: number, minimum: number, maximum: number): number {
@@ -42,7 +45,13 @@ function hostSetting(value: string | undefined): string {
 export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   if (env.GOLD_READS_ENABLED !== undefined && !["true", "false"].includes(env.GOLD_READS_ENABLED)) throw new Error("Invalid GOLD_READS_ENABLED configuration.");
   if (env.OBSERVED_READS_ENABLED !== undefined && !["true", "false"].includes(env.OBSERVED_READS_ENABLED)) throw new Error("Invalid OBSERVED_READS_ENABLED configuration.");
+  if (env.DEFAULT_MARKET_SOURCE !== undefined && !["fixture", "observed"].includes(env.DEFAULT_MARKET_SOURCE)) throw new Error("Invalid DEFAULT_MARKET_SOURCE configuration.");
   if (env.INGESTION_SECRET && !/^[a-fA-F0-9]{64}$/.test(env.INGESTION_SECRET)) throw new Error("Invalid INGESTION_SECRET configuration.");
+  const observedReadsEnabled = env.OBSERVED_READS_ENABLED === "true";
+  const defaultMarketSource = (env.DEFAULT_MARKET_SOURCE as MarketSource | undefined) ?? "fixture";
+  if (defaultMarketSource === "observed" && !observedReadsEnabled) {
+    throw new Error("DEFAULT_MARKET_SOURCE=observed requires OBSERVED_READS_ENABLED=true.");
+  }
   return {
     port: integerSetting("PORT", env.PORT, 3001, 1, 65535),
     host: hostSetting(env.HOST),
@@ -55,7 +64,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     authRateLimitWindowMs: integerSetting("AUTH_RATE_LIMIT_WINDOW_MS", env.AUTH_RATE_LIMIT_WINDOW_MS, 60_000, 1000, 3_600_000),
     authKdfConcurrency: integerSetting("AUTH_KDF_CONCURRENCY", env.AUTH_KDF_CONCURRENCY, 2, 1, 2),
     ingestionSecret: env.INGESTION_SECRET || undefined,
-    observedReadsEnabled: env.OBSERVED_READS_ENABLED === "true",
+    observedReadsEnabled,
     goldReadsEnabled: env.GOLD_READS_ENABLED === "true",
+    defaultMarketSource,
   };
 }

@@ -8,6 +8,7 @@
 - **Feature flags mặc định (`apps/api/src/config.ts`):**
   - `OBSERVED_READS_ENABLED=false` (khi `false`, các route `/api/observed/*` không được đăng ký và trả `404`).
   - `GOLD_READS_ENABLED=false` (khi `false`, các route `/api/gold/quotes/*` trả `404`).
+  - `DEFAULT_MARKET_SOURCE=fixture` (tùy chọn `fixture` | `observed`; fail-closed khi khởi động API nếu `DEFAULT_MARKET_SOURCE=observed` nhưng `OBSERVED_READS_ENABLED` khác `"true"`).
   - `INGESTION_SECRET`: chuỗi 64 ký tự hex (nếu bỏ trống, internal ingestion trả `503 ingestion_disabled`).
   - `DEPENDENCY_TIMEOUT_MS=1000` (giới hạn `100`–`10000` ms).
 - **Mã lỗi chuẩn:** `400` (`invalid_query`, `invalid_symbol`, `invalid_request`, `invalid_json`, `invalid_contract`, `invalid_delivery_id`), `401` (`unauthorized`, `invalid_credentials`), `404` (`not_found`, `asset_not_found`, `product_not_found`), `409` (`watchlist_already_exists`, `watchlist_full`, `delivery_identity_conflict`, `email_already_registered`), `413` (`payload_too_large`), `415` (`unsupported_media_type`), `429` (`rate_limited`), `500` (`internal_error`), `503` (`not_ready`, `*_unavailable`, `ingestion_disabled`).
@@ -23,7 +24,7 @@
 | `GET` | `/health/read-ready`, `/health/ready/fixture` | Public | Fixture readiness (sống sót khi mất Mongo/Redis sau startup). |
 | `GET` | `/health/ready/mongo` | Public | Mongo capability readiness (Auth, Watchlist, Observed/Gold reads). |
 | `GET` | `/health/ready/ingestion` | Public | Ingestion capability readiness (Mongo + `INGESTION_SECRET`). |
-| `GET` | `/health/capabilities` | Public | Snapshot trạng thái các dependency và feature flags. |
+| `GET` | `/health/capabilities` | Public | Snapshot trạng thái các dependency, `defaultMarketSource` và feature flags. |
 
 ### Authentication (`apps/api/src/auth.ts`)
 
