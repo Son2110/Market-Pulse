@@ -31,9 +31,9 @@
       "required": ["assetId", "tradingDate", "interval", "currency", "unit", "timezone", "adjustmentBasis", "open", "high", "low", "close", "volume", "volumeUnit", "providerTimeLabel", "timeProvenance", "sourceAsOf", "collectedAt", "source", "barId", "contentDigest"],
       "properties": {
         "assetId": {"type": "string", "pattern": "^VN:(?:HOSE|HNX|UPCOM|INDEX):[A-Z0-9]{1,12}$"}, "tradingDate": {"type": "string", "format": "date"}, "interval": {"const": "1d"},
-        "currency": {"enum": ["VND", null]}, "unit": {"enum": ["VND", "index_point"]}, "timezone": {"const": "Asia/Ho_Chi_Minh"}, "adjustmentBasis": {"enum": ["unknown", "not_applicable"]},
+        "currency": {"enum": ["VND", null]}, "unit": {"enum": ["VND", "index_point"]}, "timezone": {"const": "Asia/Ho_Chi_Minh"}, "adjustmentBasis": {"enum": ["total_return_adjusted", "not_applicable"]},
         "open": {"$ref": "#/$defs/decimal"}, "high": {"$ref": "#/$defs/decimal"}, "low": {"$ref": "#/$defs/decimal"}, "close": {"$ref": "#/$defs/decimal"},
-        "volume": {"type": "null"}, "volumeUnit": {"const": "not_available"},
+        "volume": {"type": ["integer", "null"], "minimum": 0}, "volumeUnit": {"enum": ["shares", "not_available"]},
         "providerTimeLabel": {"type": "string", "maxLength": 26, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\\.[0-9]{1,6})?)?$"},
         "timeProvenance": {"const": "provider_naive_calendar_label"}, "sourceAsOf": {"type": "null"}, "collectedAt": {"type": "string", "format": "date-time", "maxLength": 32, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})$"},
         "barId": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "contentDigest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},

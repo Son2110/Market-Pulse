@@ -139,7 +139,7 @@ test("real Mongo latest window selects max trading date over collection time for
   assert.equal((await get("VNINDEX")).status, 404);
   for (const [symbol, index, latestDate, expectedFrom] of [["FPT", false, "2026-10-03", "2026-09-04"], ["VNINDEX", true, "2026-10-05", "2026-09-06"]] as const) {
     const assetId = index ? "VN:INDEX:VNINDEX" : "VN:HOSE:FPT";
-    const adjustmentBasis = index ? "not_applicable" : "unknown";
+    const adjustmentBasis = index ? "not_applicable" : "total_return_adjusted";
     const empty = observed(index); empty.candles = []; await c.persist(`empty-${symbol}`, empty);
     const knownEmpty = await reader.latestWindow(symbol); assert(knownEmpty);
     assert.equal(knownEmpty.meta.status, "no_data"); assert.equal(knownEmpty.meta.latestTradingDate, null); assert.equal(knownEmpty.meta.range, null);
@@ -242,7 +242,7 @@ test("real Mongo multi-symbol registry proof persists and serves VCB alongside F
   vcbPayload.candles[0]!.high = "92500";
   vcbPayload.candles[0]!.low = "90500";
   vcbPayload.candles[0]!.close = "91200.5";
-  vcbPayload.candles[0]!.barId = digest(["KBS", "VN:HOSE:VCB", "1d", "2026-10-03", "unknown"]);
+  vcbPayload.candles[0]!.barId = digest(["KBS", "VN:HOSE:VCB", "1d", "2026-10-03", "total_return_adjusted"]);
   rehash(vcbPayload);
   const vcbDelivery = await store.accept("multi-vcb", digest(vcbPayload as unknown as Json), validatePayload(vcbPayload as unknown as Json, multiRegistry));
   await store.persist(vcbDelivery);
@@ -312,7 +312,7 @@ test("ObservedHistoryService.latestBatch returns max stored tradingDate per symb
   vcb.candles[0]!.tradingDate = "2026-10-03";
   vcb.candles[0]!.providerTimeLabel = "2026-10-03 07:00";
   vcb.candles[0]!.close = "1420.5";
-  vcb.candles[0]!.barId = digest(["KBS", "VN:HOSE:VCB", "1d", "2026-10-03", "unknown"]);
+  vcb.candles[0]!.barId = digest(["KBS", "VN:HOSE:VCB", "1d", "2026-10-03", "total_return_adjusted"]);
   rehash(vcb);
   await c.persist("vcb-1", vcb);
 
@@ -323,12 +323,15 @@ test("ObservedHistoryService.latestBatch returns max stored tradingDate per symb
   assert.equal(batch.data.items[0]?.symbol, "VCB");
   assert.equal(batch.data.items[0]?.candle?.tradingDate, "2026-10-03");
   assert.equal(batch.data.items[0]?.candle?.close, "1420.5");
+  assert.equal(batch.data.items[0]?.previousCandle, null);
   assert.equal(batch.data.items[1]?.symbol, "HPG");
   assert.equal(batch.data.items[1]?.asset, null);
   assert.equal(batch.data.items[1]?.candle, null);
+  assert.equal(batch.data.items[1]?.previousCandle, null);
   assert.equal(batch.data.items[2]?.symbol, "FPT");
   assert.equal(batch.data.items[2]?.candle?.tradingDate, "2026-10-05");
   assert.equal(batch.data.items[2]?.candle?.close, "1365");
+  assert.equal(batch.data.items[2]?.previousCandle?.tradingDate, "2026-10-02");
 
   // Orphan candle without observed_assets document must fail closed.
   await c.db.collection<{ _id: string }>("observed_assets").deleteOne({ _id: "VN:HOSE:VCB" });

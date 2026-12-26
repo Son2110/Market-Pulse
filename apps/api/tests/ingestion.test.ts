@@ -58,7 +58,7 @@ test("pre-extraction payload digests, queue ID and persisted identities stay fix
   const observed = validatePayload(corpus.baseline);
   const gold = validatePayload(strictJson(readFileSync("fixtures/gold/mp-gold-synthetic.json", "utf8")));
   assert.equal(digest(market as unknown as Json), "816e6393f6268274ed16516651ab88f125a7e18836d718b45e6a284168b27433");
-  assert.equal(digest(observed as unknown as Json), "3c0ecdde27ff9d0a0ab632b0df0970038487401562a9e0aedaa727414e839d73");
+  assert.equal(digest(observed as unknown as Json), "49cf5f68f8902fc3ca89a4b626624dcc1681672268173342191f6a85d9134719");
   assert.equal(digest(gold as unknown as Json), "7d4af217e8b8e833245d64741055ba8f2be57e94d7f511c09cf38144c5c74ac9");
   assert.equal(jobId("a2-identity-baseline"), "delivery-6d4280e1108429857e35653ff92c4aaa35c4186804fb9b8d974c87fe97905ddd");
   assert("candles" in market && market.schemaVersion === "1.0.0");
@@ -67,7 +67,7 @@ test("pre-extraction payload digests, queue ID and persisted identities stay fix
   const candle = market.candles[0]!;
   assert.equal(digest(["candle", candle.assetId, candle.source.provider, "1d", candle.tradingDate, candle.adjustmentBasis]), "3288ebc2b1b7565651e539221af3538ef722de676ac10b41703ac7edc67d64e1");
   const bar = observed.candles[0]!;
-  assert.equal(digest([bar.barId, bar.contentDigest]), "c511660e3b4b6733e07a6da9c8d58d25affa26025647152d679fea464ddf1780");
+  assert.equal(digest([bar.barId, bar.contentDigest]), "08a9a80d7d5e8f966b40b9dd55570f51ad939a668c95317c6b7171fc3571586d");
   const quote = gold.observations[0]!;
   assert.equal(digest([quote.snapshotId, quote.contentDigest]), "7faf155951e67728251391c49245cd63e3e53a94dabe52ff38394c4da343e5a8");
 });

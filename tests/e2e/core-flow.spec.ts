@@ -137,7 +137,7 @@ test("latest stored FPT window handles discovery, retries, independent history/s
   const range = { from: "2026-10-04", to: "2026-11-02" };
   const meta = { status: "available", provider: "KBS", interval: "1d", latestTradingDate: range.to, range, calendarDays: 30,
     sourceAsOf: null, freshness: "unknown", completeness: "unknown", selectionSemantics: "max_stored_trading_date" };
-  const candle = { assetId: "VN:HOSE:FPT", tradingDate: range.to, interval: "1d", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh", adjustmentBasis: "unknown",
+  const candle = { assetId: "VN:HOSE:FPT", tradingDate: range.to, interval: "1d", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh", adjustmentBasis: "total_return_adjusted",
     open: "100000.123456789123456789", high: "110000", low: "90000", close: "101000.123456789123456789", volume: null, volumeUnit: "not_available",
     providerTimeLabel: "2026-11-02 00:00:00", timeProvenance: "provider_naive_calendar_label", sourceAsOf: null, collectedAt: "2026-11-03T07:00:00.123456+07:00",
     source: { provider: "KBS", connector: "vnstock", connectorVersion: "4.0.8", dependencyVersion: "2.6.2", mode: "observed" }, barId: "a".repeat(64), contentDigest: "b".repeat(64) };
@@ -240,12 +240,12 @@ test("latest stored VN-Index window handles discovery, retries, manual range nav
       returnedRange: candles.length ? { from: range.to, to: range.to } : null, sourceAsOf: null, completeness: "unknown", selectionSemantics: "per_bar_max_collected_at_utc_microseconds_then_content_digest" } } });
   });
   const fptAsset = { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" };
-  const fptCandle = { ...candle, assetId: fptAsset.assetId, currency: "VND", unit: "VND", adjustmentBasis: "unknown", open: "100000.5", high: "110000", low: "90000", close: "101000.123456789123456789" };
+  const fptCandle = { ...candle, assetId: fptAsset.assetId, currency: "VND", unit: "VND", adjustmentBasis: "total_return_adjusted", open: "100000.5", high: "110000", low: "90000", close: "101000.123456789123456789" };
   let basketFails = true; let basketCalls = 0;
   await page.route("**/api/observed/assets/latest?*", async route => {
     basketCalls++; if (basketFails) { await route.fulfill({ status: 503, json: { error: "observed_latest_unavailable" } }); return; }
     const symbols = (new URL(route.request().url()).searchParams.get("symbols") ?? "").split(",");
-    await route.fulfill({ json: { data: { dataset: data.dataset, items: symbols.map(symbol => symbol === "FPT" ? { symbol, asset: fptAsset, candle: fptCandle } : { symbol, asset: null, candle: null }) },
+    await route.fulfill({ json: { data: { dataset: data.dataset, items: symbols.map(symbol => symbol === "FPT" ? { symbol, asset: fptAsset, candle: fptCandle, previousCandle: null } : { symbol, asset: null, candle: null, previousCandle: null }) },
       meta: { status: "available", provider: "KBS", interval: "1d", requestedSymbols: symbols, sourceAsOf: null, freshness: "unknown", completeness: "unknown", selectionSemantics: "per_symbol_max_stored_trading_date" } } });
   });
   await page.goto("/market");
@@ -307,7 +307,7 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
   const data = { asset: { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" },
     dataset: { mode: "observed", label: "OBSERVED KBS DAILY CANDLES — FRESHNESS UNKNOWN", freshness: "unknown", sessionCalendar: "unverified" } };
   const range = { from: "2026-10-04", to: "2026-11-02" };
-  const candle = { assetId: "VN:HOSE:FPT", tradingDate: range.to, interval: "1d", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh", adjustmentBasis: "unknown",
+  const candle = { assetId: "VN:HOSE:FPT", tradingDate: range.to, interval: "1d", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh", adjustmentBasis: "total_return_adjusted",
     open: "100000.123456789123456789", high: "110000", low: "90000", close: "101000.123456789123456789", volume: null, volumeUnit: "not_available",
     providerTimeLabel: "2026-11-02 00:00:00", timeProvenance: "provider_naive_calendar_label", sourceAsOf: null, collectedAt: "2026-11-03T07:00:00.123456+07:00",
     source: { provider: "KBS", connector: "vnstock", connectorVersion: "4.0.8", dependencyVersion: "2.6.2", mode: "observed" }, barId: "a".repeat(64), contentDigest: "b".repeat(64) };
@@ -330,8 +330,8 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
       return;
     }
     const items = symbols.map(symbol => symbol === "FPT"
-      ? { symbol: "FPT", asset: data.asset, candle }
-      : { symbol, asset: null, candle: null });
+      ? { symbol: "FPT", asset: data.asset, candle, previousCandle: null }
+      : { symbol, asset: null, candle: null, previousCandle: null });
     const hasCandle = items.some(item => item.candle !== null);
     await route.fulfill({
       json: {
@@ -378,7 +378,7 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
   await fptRow.getByRole("button", { name: "Tải lại giá FPT", exact: true }).click();
   await expect(fptRow).toContainText(`${candle.close} VND`);
   await expect(fptRow).toContainText("HOSE · Dữ liệu đã lưu");
-  await expect(fptRow).toContainText("Không tính thay đổi / lợi nhuận");
+  await expect(fptRow).toContainText("Chưa hiển thị thay đổi / lợi nhuận");
   await expect(fptRow).toContainText(candle.providerTimeLabel);
   await expect(fptRow).toContainText(candle.collectedAt);
   await expect(fptRow.getByRole("link", { name: "FPT ↗", exact: true })).toHaveAttribute("href", "/stocks/FPT?source=observed&window=latest&searchSource=observed");
@@ -488,7 +488,7 @@ test("real stored observed search → detail/chart/collection-status/revision �
   function makeCandle(symbol: "FPT" | "VNINDEX", tradingDate: string, ohlc: [string, string, string, string], providerTimeLabel: string, collectedAt: string) {
     const isEquity = symbol === "FPT";
     const assetId = isEquity ? "VN:HOSE:FPT" : "VN:INDEX:VNINDEX";
-    const adjustmentBasis = isEquity ? "unknown" : "not_applicable";
+    const adjustmentBasis = isEquity ? "total_return_adjusted" : "not_applicable";
     const row = {
       assetId,
       tradingDate,
@@ -593,7 +593,7 @@ test("real stored observed search → detail/chart/collection-status/revision �
     await expect(page.getByLabel("Từ ngày", { exact: true })).toHaveValue("2026-10-04");
     await expect(page.getByLabel("Đến ngày", { exact: true })).toHaveValue("2026-11-02");
     await expect(page.getByRole("region", { name: "Giá đóng cửa cuối khoảng có dữ liệu", exact: true })).toContainText(`${fptRevisedClose} VND`);
-    await expect(page.getByRole("region", { name: "Giá đóng cửa cuối khoảng có dữ liệu", exact: true })).toContainText("Không tính thay đổi / lợi nhuận");
+    await expect(page.getByRole("region", { name: "Giá đóng cửa cuối khoảng có dữ liệu", exact: true })).toContainText("Chưa hiển thị thay đổi / lợi nhuận");
 
     const observedChart = page.getByRole("img", { name: /^Giá đóng cửa đã lưu theo ngày, biểu đồ xấp xỉ/ });
     await expect(observedChart).toBeVisible();
@@ -680,7 +680,7 @@ test("real stored observed search → detail/chart/collection-status/revision �
     const fptWlRow = wlTable.getByRole("row", { name: /^FPT/ });
     await expect(fptWlRow).toContainText(`${fptRevisedClose} VND`);
     await expect(fptWlRow).toContainText("Quan sát: 2026-11-02");
-    await expect(fptWlRow).toContainText("Không tính thay đổi / lợi nhuận");
+    await expect(fptWlRow).toContainText("Chưa hiển thị thay đổi / lợi nhuận");
     await expect(fptWlRow).toContainText("2026-11-02 07:00");
     await expect(fptWlRow).toContainText(fptRevisedCollectedAt);
     await noOverflow(page);

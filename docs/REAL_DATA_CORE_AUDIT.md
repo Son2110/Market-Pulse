@@ -268,3 +268,16 @@ Record each purpose as allow/deny/unknown with its evidence, scope, conditions a
 **Next FR-18 slice after PR #44 merge:** inspect the existing execution, ingestion and receipt paths, implement the default-off foundation above with one worker, then run applicable offline checks and independent review. Test explicit opt-in, one target date, FPT → VNINDEX ordering/max two calls, stop conditions, overlap prevention, per-symbol partial/pending/persisted results and bounded replay of the **same retained envelope**, never a provider refetch. Use synthetic inputs; no provider execution, cron/daemon, live activation or public deployment in this slice.
 
 This handoff leaves the full remaining schedule unestimated. Documentation checks are recorded by the implementing worker/coordinator separately; the earlier test counts remain dated evidence.
+
+## Bounded KBS `volume` & `adjustmentBasis` audit · 26/12/2026
+
+**Scope:** Two owner-authorized read-only probes through `.venv/vnstock-probe/Scripts/python.exe` (`vnstock 4.0.8` / `vnai 2.6.2`) with `VNAI_DISABLE_TELEMETRY=1`, no database writes, no saved raw payloads, and no dependency changes.
+
+| Symbol | Requested calendar window | Returned rows | Key observations |
+|---|---|---:|---|
+| `VCB` | `2025-03-10`–`2025-03-14` | 5 | Ex-date `12/03/2025` (49.5% stock dividend, VSDC): KBS returned continuous adjusted OHLC (`11/03`: `63,811` → `12/03`: `65,784`, `+3.09%`, non-100-VND ticks; `v=7,560,300` int; `va=None`). |
+| `FPT` | `2026-11-25`–`2026-12-01` | 5 | Ex-date `27/11/2026` (1,000 VND cash dividend, VSDC): `26/11` adjusted `44,500 → 43,500` (`25/11`: `45,015`, `va=None`); `27/11`–`01/12` exact 100-VND ticks with `va` present. |
+
+- **Equity `volume` (`v`) → `shares`:** For rows carrying both `v` and traded value `va` (`FPT`), `va / (c × v)` equals `1.0063` (`2026-11-27`), `0.9985` (`2026-11-30`), and `1.0018` (`2026-12-01`). Public cross-checks match share counts (`FPT` `13.99M` on `26/11/2026`, `12.43M` on `27/11/2026`; `VCB` `7.56M` on `12/03/2025`). Caveats: KBS `data_day` returns a single `v` field and does not separate matched vs put-through volume; `va` is `None` on older adjusted rows (unused); `VNINDEX` volume semantics remain unverified and stay `null` / `not_available`.
+- **Equity `adjustmentBasis` → `total_return_adjusted`:** KBS back-adjusts historical equity prices for both stock dividends/splits (`VCB` `12/03/2025`) and cash dividends (`FPT` `27/11/2026`), rounded to integer VND. Historical rows may change `contentDigest` retroactively when future corporate actions occur. Index rows remain `not_applicable`.
+- **Contract update (PR 3C):** Updates equity `adjustmentBasis` from `"unknown"` to `"total_return_adjusted"` (which changes equity `barId` prior to live launch), unlocks equity `volume` (`integer >= 0` with `volumeUnit: "shares"`, or `null` / `"not_available"` when missing), and extends `GET /api/observed/assets/latest` with `previousCandle`. UI rendering of volume and `change`/`change%` remains deferred to Phase 4. Upstream redistribution rights remain a separate open gate.

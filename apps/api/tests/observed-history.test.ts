@@ -5,7 +5,7 @@ import type { Db, FindOptions } from "mongodb";
 import { readConfig } from "../src/config.js";
 import { createApp } from "../src/health.js";
 import { collectedOrder, digest, type ObservedPayload } from "../src/ingestion-contract.js";
-import { latestObservedRange, observedAssetProjection, observedCandleProjection, observedHistoryResponse, parseObservedHistoryQuery } from "../src/observed-history-contract.js";
+import { latestObservedRange, observedAssetProjection, observedCandleProjection, observedHistoryResponse, observedLatestBatchResponse, parseObservedHistoryQuery } from "../src/observed-history-contract.js";
 import { createObservedHistoryRouter, ObservedHistoryService, type ObservedHistoryReader } from "../src/observed-history.js";
 import { observed, rehash } from "./observed-test-data.js";
 
@@ -39,7 +39,7 @@ test("latest reads share the remaining CSOT budget and always close the candle c
     for (const fail of [false, true]) {
       const data = stored(observed(index));
       const assetId = index ? "VN:INDEX:VNINDEX" : "VN:HOSE:FPT";
-      const adjustmentBasis = index ? "not_applicable" : "unknown";
+      const adjustmentBasis = index ? "not_applicable" : "total_return_adjusted";
       let assetTimeout = 0;
       let candleTimeout = 0;
       let closed = 0;
@@ -140,9 +140,38 @@ test("stored contract rejects invalid values, consistency, hashes, duplicate dat
   assert.throws(() => observedHistoryResponse("FPT", range, data.asset, [data.rows[0], data.rows[0]]));
   assert.throws(() => observedHistoryResponse("FPT", range, data.asset, Array(33).fill(data.rows[0])));
   const second = structuredClone(observed().candles[0]!); second.tradingDate = "2026-10-03"; second.providerTimeLabel = "2026-10-03 07:00";
-  second.barId = digest(["KBS", second.assetId, "1d", second.tradingDate, "unknown"]);
+  second.barId = digest(["KBS", second.assetId, "1d", second.tradingDate, "total_return_adjusted"]);
   const two = observed(); two.candles.push(second); rehash(two);
   assert.throws(() => observedHistoryResponse("FPT", range, data.asset, stored(two).rows.reverse()));
+  // Verify previousCandle works even when the gap exceeds 31 calendar days, and rejects invalid order/volume.
+  const older = observed();
+  older.candles[0]!.tradingDate = "2026-08-01";
+  older.candles[0]!.providerTimeLabel = "2026-08-01 07:00";
+  older.candles[0]!.volume = 12345;
+  older.candles[0]!.volumeUnit = "shares";
+  older.candles[0]!.barId = digest(["KBS", older.candles[0]!.assetId, "1d", "2026-08-01", "total_return_adjusted"]);
+  rehash(older);
+  const olderStored = stored(older);
+  const gapBatch = observedLatestBatchResponse(
+    ["FPT"],
+    new Map([["VN:HOSE:FPT", data.asset]]),
+    new Map([["VN:HOSE:FPT", [data.rows[0]!, olderStored.rows[0]!]]]),
+  );
+  assert.equal(gapBatch.data.items[0]?.candle?.tradingDate, "2026-10-02");
+  assert.equal(gapBatch.data.items[0]?.previousCandle?.tradingDate, "2026-08-01");
+  assert.equal(gapBatch.data.items[0]?.previousCandle?.volume, 12345);
+  assert.equal(gapBatch.data.items[0]?.previousCandle?.volumeUnit, "shares");
+  const singleBatch = observedLatestBatchResponse(
+    ["FPT"],
+    new Map([["VN:HOSE:FPT", data.asset]]),
+    new Map([["VN:HOSE:FPT", [data.rows[0]!]]]),
+  );
+  assert.equal(singleBatch.data.items[0]?.previousCandle, null);
+  assert.throws(() => observedLatestBatchResponse(
+    ["FPT"],
+    new Map([["VN:HOSE:FPT", data.asset]]),
+    new Map([["VN:HOSE:FPT", [olderStored.rows[0]!, data.rows[0]!]]]),
+  ));
 });
 
 test("observed HTTP validates inputs before reads and sanitizes failures with no-store", async t => {
@@ -191,10 +220,10 @@ test("observed latest batch HTTP validates symbols, preserves order, handles no_
         data: {
           dataset: symbols.includes("HPG") && symbols.length === 1 ? null : (fptPayload.dataset as never),
           items: symbols.map(symbol => symbol === "FPT"
-            ? { symbol, asset: fptPayload.assets[0] as never, candle: fptPayload.candles[0] as never }
+            ? { symbol, asset: fptPayload.assets[0] as never, candle: fptPayload.candles[0] as never, previousCandle: null }
             : symbol === "VCB"
-              ? { symbol, asset: vcbPayload.assets[0] as never, candle: vcbPayload.candles[0] as never }
-              : { symbol, asset: null, candle: null }),
+              ? { symbol, asset: vcbPayload.assets[0] as never, candle: vcbPayload.candles[0] as never, previousCandle: null }
+              : { symbol, asset: null, candle: null, previousCandle: null }),
         },
         meta: {
           status: symbols.some(s => s === "FPT" || s === "VCB") ? "available" : "no_data",

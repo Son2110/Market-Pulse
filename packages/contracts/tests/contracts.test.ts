@@ -26,6 +26,7 @@ describe("@marketpulse/contracts", () => {
     const fpt = equityProfile("FPT", registry);
     assert.ok(fpt);
     assert.equal(fpt.assetId, "VN:HOSE:FPT");
+    assert.equal(fpt.adjustmentBasis, "total_return_adjusted");
     assert.equal(equityProfile("VNINDEX", registry), null);
     assert.deepEqual(observedEquityAsset(fpt), {
       assetId: "VN:HOSE:FPT",

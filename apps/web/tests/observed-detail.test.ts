@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 function response(): ObservedHistory {
   const candle: ObservedCandle = {
-    assetId: "VN:HOSE:FPT", tradingDate: "2026-09-28", interval: "1d", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh", adjustmentBasis: "unknown",
+    assetId: "VN:HOSE:FPT", tradingDate: "2026-09-28", interval: "1d", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh", adjustmentBasis: "total_return_adjusted",
     open: "99999.99999999999999999", high: "100001", low: "99998", close: "100000.00000000000000001", volume: null, volumeUnit: "not_available",
     providerTimeLabel: "2026-09-28 00:00:00", timeProvenance: "provider_naive_calendar_label", sourceAsOf: null, collectedAt: "2026-10-08T04:30:00.123456Z",
     source: { provider: "KBS", connector: "vnstock", connectorVersion: "4.0.8", dependencyVersion: "2.6.2", mode: "observed" }, barId: "a".repeat(64), contentDigest: "b".repeat(64),
@@ -111,7 +111,7 @@ test("guard rejects corrupt identity, provenance, precision, null semantics and 
     body => { body.data.dataset.mode = "fixture" as never; }, body => { body.data.dataset.freshness = "current" as never; }, body => { body.data.dataset.label = "changed" as never; },
     body => { body.data.candles[0].assetId = "VN:HOSE:VCB" as never; }, body => { body.data.candles[0].currency = "USD" as never; }, body => { body.data.candles[0].unit = "index_point" as never; }, body => { body.data.candles[0].timezone = "UTC" as never; },
     body => { body.data.candles[0].adjustmentBasis = "unadjusted" as never; }, body => { body.data.candles[0].source.provider = "VCI" as never; }, body => { body.data.candles[0].source.connectorVersion = "5" as never; },
-    body => { body.data.candles[0].volume = 0 as never; }, body => { body.data.candles[0].volumeUnit = "shares" as never; }, body => { body.data.candles[0].sourceAsOf = "2026-09-28T00:00:00Z" as never; }, body => { body.data.candles[0].timeProvenance = "UTC" as never; },
+    body => { body.data.candles[0].volume = 0 as never; }, body => { body.data.candles[0].volumeUnit = "shares" as never; }, body => { body.data.candles[0].volume = -1 as never; body.data.candles[0].volumeUnit = "shares"; }, body => { body.data.candles[0].volume = 1.5 as never; body.data.candles[0].volumeUnit = "shares"; }, body => { body.data.candles[0].sourceAsOf = "2026-09-28T00:00:00Z" as never; }, body => { body.data.candles[0].timeProvenance = "UTC" as never; },
     body => { body.data.candles[0].close = 100000 as never; }, body => { body.data.candles[0].close = "0"; }, body => { body.data.candles[0].low = "100001"; }, body => { body.data.candles[0].high = "99999"; },
     body => { body.data.candles[0].close = "01"; }, body => { body.data.candles[0].close = "1.0"; }, body => { body.data.candles[0].close = "1e5"; }, body => { body.data.candles[0].close = "1".repeat(129); },
     body => { body.data.candles[0].close = "100000\n"; }, body => { body.data.candles[0].open = "99999\r\n"; }, body => { body.data.candles[0].barId = "a".repeat(64) + "\n"; },
@@ -218,12 +218,13 @@ test("batch latest guard and fetch validate ordered items, no_data, and reject i
     ],
   });
   const baseCandle = response().data.candles[0];
+  const prevCandle: ObservedCandle = { ...baseCandle, tradingDate: "2026-08-01", providerTimeLabel: "2026-08-01 00:00:00", volume: 12000, volumeUnit: "shares" };
   const batch: ObservedLatestBatch = {
     data: {
       dataset: { mode: "observed", label: "OBSERVED KBS DAILY CANDLES — FRESHNESS UNKNOWN", freshness: "unknown", sessionCalendar: "unverified" },
       items: [
-        { symbol: "FPT", asset: { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" }, candle: baseCandle },
-        { symbol: "VCB", asset: null, candle: null },
+        { symbol: "FPT", asset: { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" }, candle: baseCandle, previousCandle: prevCandle },
+        { symbol: "VCB", asset: null, candle: null, previousCandle: null },
       ],
     },
     meta: {
@@ -233,9 +234,13 @@ test("batch latest guard and fetch validate ordered items, no_data, and reject i
   };
   assert.equal(isObservedLatestBatch(batch, ["FPT", "VCB"], multiRegistry), true);
   assert.equal(isObservedLatestBatch(batch, ["VCB", "FPT"], multiRegistry), false);
+  const badOrder = structuredClone(batch);
+  badOrder.data.items[0].previousCandle!.tradingDate = baseCandle.tradingDate;
+  badOrder.data.items[0].previousCandle!.providerTimeLabel = baseCandle.providerTimeLabel;
+  assert.equal(isObservedLatestBatch(badOrder, ["FPT", "VCB"], multiRegistry), false);
 
   const noDataBatch: ObservedLatestBatch = {
-    data: { dataset: null, items: [{ symbol: "VCB", asset: null, candle: null }] },
+    data: { dataset: null, items: [{ symbol: "VCB", asset: null, candle: null, previousCandle: null }] },
     meta: { ...batch.meta, status: "no_data", requestedSymbols: ["VCB"] },
   };
   assert.equal(isObservedLatestBatch(noDataBatch, ["VCB"], multiRegistry), true);

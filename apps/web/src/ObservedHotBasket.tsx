@@ -20,7 +20,7 @@ export default function ObservedHotBasket() {
   }, [attempt]);
   const view = state.status === "loaded" ? hotBasketRows(state.batch, filter) : null;
   return <section className="detail-card hot-basket" aria-labelledby="hot-basket-heading" aria-busy={state.status === "loading"}>
-    <div className="detail-section-heading"><div><h2 id="hot-basket-heading">Rổ VN30 · đóng cửa đã lưu mới nhất</h2><p className="small muted">Mỗi mã lấy quan sát có ngày giao dịch lớn nhất đã lưu. Chưa có thay đổi, %, khối lượng: cơ sở điều chỉnh và khối lượng chưa được kiểm toán.</p></div>
+    <div className="detail-section-heading"><div><h2 id="hot-basket-heading">Rổ VN30 · đóng cửa đã lưu mới nhất</h2><p className="small muted">Mỗi mã lấy quan sát có ngày giao dịch lớn nhất đã lưu. Giá cổ phiếu điều chỉnh tổng lợi nhuận (KBS); chưa hiển thị thay đổi, % hay khối lượng ở bước này.</p></div>
       {view && <span className="observation-count">Đã có dữ liệu lưu: {view.stored}/{view.total} mã</span>}</div>
     {state.status === "loading" && <p className="state-panel overview-state" role="status">Đang tải snapshot VN30 đã lưu…</p>}
     {state.status === "error" && <div className="state-panel error-panel overview-state" role="alert"><h3>Chưa thể đọc snapshot VN30</h3><p>{state.message}</p><button className="secondary-button" type="button" onClick={() => setAttempt(value => value + 1)}>Thử lại bảng VN30</button></div>}

@@ -142,6 +142,11 @@ export function validateObservedPayload(input: Json, registry: SymbolRegistry = 
     const label = row.providerTimeLabel as string;
     if (!validTime(`${label.replace(" ", "T")}${label.length === 16 ? ":00" : ""}Z`) || label.slice(0, 10) !== row.tradingDate) fail();
     if (["assetId", "currency", "unit", "timezone"].some(key => row[key] !== expected[key as keyof typeof expected]) || row.adjustmentBasis !== profile.adjustmentBasis) fail();
+    const validVolume = profile.assetType === "index"
+      ? row.volume === null && row.volumeUnit === "not_available"
+      : (row.volume === null && row.volumeUnit === "not_available")
+        || (typeof row.volume === "number" && Number.isSafeInteger(row.volume) && row.volume >= 0 && row.volumeUnit === "shares");
+    if (!validVolume) fail();
     const values = ["open", "high", "low", "close"].map(key => new Decimal(row[key] as string));
     const [open, high, low, close] = values as [Decimal, Decimal, Decimal, Decimal];
     if (values.some(value => value.lte(0)) || low.gt(open) || low.gt(close) || high.lt(open) || high.lt(close)) fail();

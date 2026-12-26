@@ -79,11 +79,18 @@ def normalize_rows(rows: object, symbol: str, start: str, end: str, collected_at
         if not isinstance(raw, dict) or not {"t", "o", "h", "l", "c"} <= raw.keys():
             raise AdapterError("malformed_provider_response")
         trading_date = provider_date(raw["t"])
+        raw_volume = raw.get("v")
+        if profile["assetType"] == "index" or raw_volume is None:
+            volume, volume_unit = None, "not_available"
+        elif isinstance(raw_volume, int) and not isinstance(raw_volume, bool) and raw_volume >= 0:
+            volume, volume_unit = raw_volume, "shares"
+        else:
+            raise AdapterError("malformed_provider_response")
         candle = {"assetId": asset["assetId"], "tradingDate": trading_date, "interval": "1d",
                   "currency": asset["currency"], "unit": asset["unit"], "timezone": asset["timezone"],
                   "adjustmentBasis": profile["adjustmentBasis"],
                   **{key: decimal_text(raw[field]) for key, field in (("open", "o"), ("high", "h"), ("low", "l"), ("close", "c"))},
-                  "volume": None, "volumeUnit": "not_available",
+                  "volume": volume, "volumeUnit": volume_unit,
                   "providerTimeLabel": raw["t"], "timeProvenance": "provider_naive_calendar_label",
                   "sourceAsOf": None, "collectedAt": collected_at,
                   "source": {"provider": "KBS", "connector": "vnstock", "connectorVersion": VERSIONS["vnstock"],
@@ -236,4 +243,4 @@ def summarize(document: dict, metadata: dict) -> dict:
             "provider": "KBS", "dataset": document["dataset"], "request": document["request"],
             "recordCounts": {"assets": len(document["assets"]), "candles": len(dates)},
             "returnedDateRange": {"first": min(dates) if dates else None, "last": max(dates) if dates else None},
-            "sourceAsOf": None, "volumeAvailable": False, **metadata}
+            "sourceAsOf": None, "volumeAvailable": any(row["volume"] is not None for row in document["candles"]), **metadata}

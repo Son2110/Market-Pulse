@@ -143,7 +143,7 @@ test("index and FPT guards remain isolated in both directions", () => {
   assert.equal(detailMode("?source=observed&from=2026-09-28&to=2026-10-07", "VNINDEX").kind, "invalid");
   const equity = structuredClone(body);
   Object.assign(equity.data.asset, { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND" });
-  Object.assign(equity.data.candles[0], { assetId: "VN:HOSE:FPT", currency: "VND", unit: "VND", adjustmentBasis: "unknown" });
+  Object.assign(equity.data.candles[0], { assetId: "VN:HOSE:FPT", currency: "VND", unit: "VND", adjustmentBasis: "total_return_adjusted" });
   assert.ok(isObservedHistory(equity, sampleRange));
   assert.equal(isObservedIndexHistory(equity, sampleRange), false);
   for (const mutate of [

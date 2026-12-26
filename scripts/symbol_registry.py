@@ -22,7 +22,7 @@ def _profile(entry: dict) -> dict:
         raise ValueError("invalid symbol registry entry")
     result = {"symbol": entry["symbol"], "assetType": "index" if index else "equity", "exchange": entry["exchange"],
               "assetId": f"VN:{entry['exchange']}:{entry['symbol']}", "currency": None if index else "VND",
-              "unit": "index_point" if index else "VND", "adjustmentBasis": "not_applicable" if index else "unknown"}
+              "unit": "index_point" if index else "VND", "adjustmentBasis": "not_applicable" if index else "total_return_adjusted"}
     if hot_basket is not None:
         result["hotBasket"] = hot_basket
     return result

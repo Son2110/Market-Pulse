@@ -111,9 +111,11 @@ function isValidObservedCandleRow(row: unknown, asset: ObservedEquityAsset): row
     !hasExactKeys(row, OBSERVED_CANDLE_KEYS)
     || !["assetId", "currency", "unit", "timezone"].every(key => row[key] === asset[key as keyof typeof asset])
     || row.interval !== "1d"
-    || row.adjustmentBasis !== "unknown"
-    || row.volume !== null
-    || row.volumeUnit !== "not_available"
+    || row.adjustmentBasis !== "total_return_adjusted"
+    || !(
+      (row.volume === null && row.volumeUnit === "not_available")
+      || (typeof row.volume === "number" && Number.isSafeInteger(row.volume) && row.volume >= 0 && row.volumeUnit === "shares")
+    )
     || row.sourceAsOf !== null
     || row.timeProvenance !== "provider_naive_calendar_label"
     || !isValidObservedSource(row.source)
@@ -171,17 +173,22 @@ export function isObservedLatestBatch(value: unknown, symbols: readonly string[]
     const item = data.items[index];
     const symbol = symbols[index]!;
     const expectedAsset = observedEquityAsset(profiles[index]!);
-    if (!hasExactKeys(item, ["symbol", "asset", "candle"]) || item.symbol !== symbol) return false;
+    if (!hasExactKeys(item, ["symbol", "asset", "candle", "previousCandle"]) || item.symbol !== symbol) return false;
     if (item.asset === null) {
-      if (item.candle !== null) return false;
+      if (item.candle !== null || item.previousCandle !== null) return false;
       continue;
     }
     if (!matchesExactFields(item.asset, expectedAsset)) return false;
     hasAsset = true;
-    if (item.candle !== null) {
-      if (!isValidObservedCandleRow(item.candle, expectedAsset)) return false;
-      hasCandle = true;
+    if (item.candle === null) {
+      if (item.previousCandle !== null) return false;
+      continue;
     }
+    if (!isValidObservedCandleRow(item.candle, expectedAsset)) return false;
+    if (item.previousCandle !== null) {
+      if (!isValidObservedCandleRow(item.previousCandle, expectedAsset) || item.previousCandle.tradingDate >= item.candle.tradingDate) return false;
+    }
+    hasCandle = true;
   }
   if (hasAsset ? !matchesExactFields(data.dataset, OBSERVED_DATASET as unknown as Record<string, unknown>) : data.dataset !== null) return false;
   return meta.status === (hasCandle ? "available" : "no_data");
