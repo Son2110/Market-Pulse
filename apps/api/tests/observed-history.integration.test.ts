@@ -242,7 +242,7 @@ test("real Mongo multi-symbol registry proof persists and serves VCB alongside F
   vcbPayload.candles[0]!.high = "92500";
   vcbPayload.candles[0]!.low = "90500";
   vcbPayload.candles[0]!.close = "91200.5";
-  vcbPayload.candles[0]!.barId = digest(["KBS", "VN:HOSE:VCB", "1d", "2026-10-03", "unknown"]);
+  vcbPayload.candles[0]!.barId = digest(["KBS", "VN:HOSE:VCB", "1d", "2026-10-03", "total_return_adjusted"]);
   rehash(vcbPayload);
   const vcbDelivery = await store.accept("multi-vcb", digest(vcbPayload as unknown as Json), validatePayload(vcbPayload as unknown as Json, multiRegistry));
   await store.persist(vcbDelivery);
