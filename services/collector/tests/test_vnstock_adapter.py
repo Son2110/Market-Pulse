@@ -38,15 +38,31 @@ class VnstockAdapterTests(unittest.TestCase):
         result = document(rows=[synthetic_row(c=Decimal("1300.1234567890123456789"))])
         row = result["candles"][0]
         self.assertEqual(row["close"], "1300.1234567890123456789")
-        self.assertEqual((row["unit"], row["currency"], row["adjustmentBasis"]), ("VND", "VND", "unknown"))
+        self.assertEqual((row["unit"], row["currency"], row["adjustmentBasis"]), ("VND", "VND", "total_return_adjusted"))
         self.assertEqual((row["tradingDate"], row["providerTimeLabel"]), ("2026-10-02", "2026-10-02 07:00"))
-        self.assertEqual((row["sourceAsOf"], row["collectedAt"], row["volume"]), (None, COLLECTED, None))
+        self.assertEqual((row["sourceAsOf"], row["collectedAt"], row["volume"], row["volumeUnit"]), (None, COLLECTED, 55, "shares"))
+        self.assertEqual(adapter.summarize(result, {})["volumeAvailable"], True)
         self.assertEqual(validate_observed_candles(result), [])
+
+    def test_equity_volume_handles_zero_missing_none_and_rejects_invalid_types(self):
+        zero = document(rows=[synthetic_row(v=0)])
+        self.assertEqual((zero["candles"][0]["volume"], zero["candles"][0]["volumeUnit"]), (0, "shares"))
+        self.assertEqual(adapter.summarize(zero, {})["volumeAvailable"], True)
+        self.assertEqual(validate_observed_candles(zero), [])
+        for raw_row in ({k: v for k, v in synthetic_row().items() if k != "v"}, synthetic_row(v=None)):
+            missing = document(rows=[raw_row])
+            self.assertEqual((missing["candles"][0]["volume"], missing["candles"][0]["volumeUnit"]), (None, "not_available"))
+            self.assertEqual(adapter.summarize(missing, {})["volumeAvailable"], False)
+            self.assertEqual(validate_observed_candles(missing), [])
+        for bad_v in (True, False, -1, 1.5, Decimal("1.5"), "55", []):
+            with self.subTest(bad_v=bad_v), self.assertRaises(adapter.AdapterError):
+                document(rows=[synthetic_row(v=bad_v)])
 
     def test_index_points_and_null_volume(self):
         result = document("VNINDEX")
         row = result["candles"][0]
-        self.assertEqual((row["unit"], row["currency"], row["adjustmentBasis"], row["volume"]), ("index_point", None, "not_applicable", None))
+        self.assertEqual((row["unit"], row["currency"], row["adjustmentBasis"], row["volume"], row["volumeUnit"]), ("index_point", None, "not_applicable", None, "not_available"))
+        self.assertEqual(adapter.summarize(result, {})["volumeAvailable"], False)
         self.assertEqual(row["close"], "1300")
 
     def test_identity_and_content_are_stable_across_refetch_but_revision_changes_content(self):
@@ -96,7 +112,7 @@ class VnstockAdapterTests(unittest.TestCase):
     def test_validator_rejects_schema_and_cross_record_tampering(self):
         changes = {"barId": "0" * 64, "contentDigest": "0" * 64, "unit": "index_point", "sourceAsOf": COLLECTED,
                    "collectedAt": "2026-10-06T07:00:00", "adjustmentBasis": "unadjusted", "providerTimeLabel": "2026-10-01 07:00",
-                   "close": "NaN", "volume": 55}
+                   "close": "NaN", "volume": -1, "volumeUnit": "not_available"}
         for key, value in changes.items():
             result = document()
             result["candles"][0][key] = value
@@ -105,6 +121,14 @@ class VnstockAdapterTests(unittest.TestCase):
         result = document()
         result["assets"][0]["symbol"] = "VNINDEX"
         self.assertTrue(validate_observed_candles(result))
+        index_doc = document("VNINDEX")
+        index_doc["candles"][0]["volume"] = 100
+        index_doc["candles"][0]["volumeUnit"] = "shares"
+        self.assertTrue(validate_observed_candles(index_doc))
+        mismatch_doc = document()
+        mismatch_doc["candles"][0]["volume"] = None
+        mismatch_doc["candles"][0]["volumeUnit"] = "shares"
+        self.assertTrue(validate_observed_candles(mismatch_doc))
 
     def test_json_duplicate_keys_and_nonfinite_constants_rejected(self):
         for raw in ('[{"c":1,"c":2}]', '[{"c":NaN}]', '[{"c":Infinity}]'):

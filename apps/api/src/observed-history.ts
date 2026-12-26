@@ -78,14 +78,15 @@ export class ObservedHistoryService implements ObservedHistoryReader {
       finally { await assetCursor.close({ timeoutMS: Math.max(1, Math.floor(deadline - performance.now())) }); }
       remainingMs();
       const assetsById = new Map<string, Document>(assetDocs.map(doc => [doc._id, doc]));
-      const candlesByAssetId = new Map<string, Document>();
+      const candlesByAssetId = new Map<string, Document[]>();
       if (assetIds.length > 0) {
         const candleTimeout = remainingMs();
         const cursor = this.db.collection("observed_candles_latest").aggregate([
-          { $match: { "record.assetId": { $in: assetIds }, "record.source.provider": "KBS", "record.interval": "1d", "record.adjustmentBasis": "unknown" } },
+          { $match: { "record.assetId": { $in: assetIds }, "record.source.provider": "KBS", "record.interval": "1d", "record.adjustmentBasis": "total_return_adjusted" } },
           { $sort: { "record.assetId": -1, "record.tradingDate": -1 } },
-          { $group: { _id: "$record.assetId", doc: { $first: "$$ROOT" } } },
-          { $replaceRoot: { newRoot: "$doc" } },
+          { $group: { _id: "$record.assetId", docs: { $topN: { n: 2, sortBy: { "record.tradingDate": -1 }, output: "$$ROOT" } } } },
+          { $unwind: "$docs" },
+          { $replaceRoot: { newRoot: "$docs" } },
           { $project: observedCandleProjection },
         ], { maxTimeMS: candleTimeout, timeoutMS: candleTimeout, hint: "asset_daily_history", allowDiskUse: false });
         let rows: Document[];
@@ -94,8 +95,11 @@ export class ObservedHistoryService implements ObservedHistoryReader {
         remainingMs();
         for (const row of rows) {
           const assetId = typeof row.record === "object" && row.record !== null ? (row.record as Record<string, unknown>).assetId : undefined;
-          if (typeof assetId !== "string" || candlesByAssetId.has(assetId)) throw new Error("observed_history_invalid_storage");
-          candlesByAssetId.set(assetId, row);
+          if (typeof assetId !== "string") throw new Error("observed_history_invalid_storage");
+          const bucket = candlesByAssetId.get(assetId) ?? [];
+          if (bucket.length >= 2) throw new Error("observed_history_invalid_storage");
+          bucket.push(row);
+          candlesByAssetId.set(assetId, bucket);
         }
       }
       return observedLatestBatchResponse(symbols, assetsById, candlesByAssetId, this.registry);

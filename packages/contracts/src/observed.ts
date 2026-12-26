@@ -45,13 +45,13 @@ export interface ObservedCandle {
   currency: "VND";
   unit: "VND";
   timezone: "Asia/Ho_Chi_Minh";
-  adjustmentBasis: "unknown";
+  adjustmentBasis: "total_return_adjusted";
   open: string;
   high: string;
   low: string;
   close: string;
-  volume: null;
-  volumeUnit: "not_available";
+  volume: number | null;
+  volumeUnit: "shares" | "not_available";
   providerTimeLabel: string;
   timeProvenance: "provider_naive_calendar_label";
   sourceAsOf: null;
@@ -156,6 +156,7 @@ export interface ObservedLatestItem {
   symbol: string;
   asset: ObservedEquityAsset | null;
   candle: ObservedCandle | null;
+  previousCandle: ObservedCandle | null;
 }
 
 export interface ObservedLatestBatch {

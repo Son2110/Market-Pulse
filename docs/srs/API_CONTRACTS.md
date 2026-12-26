@@ -58,9 +58,9 @@
 |---|---|---|---|
 | `GET` | `/api/observed/assets/search?q=…` | Public | Tìm trong 33 cổ phiếu thuộc `symbol-registry-v1.json` ∩ `OBSERVED_STOCK_REFERENCE_CATALOG`, kèm cờ `hasData: boolean`. |
 | `GET` | `/api/observed/assets/:symbol/latest-window` | Public | Khám phá cửa sổ 30 ngày lịch kết thúc ở `tradingDate` mới nhất đã lưu (hỗ trợ 34 mã registry). |
-| `GET` | `/api/observed/assets/:symbol/history?from=…&to=…` | Public | Trả nến ngày KBS đã lưu (tối đa 32 ngày / chênh ≤ 31 ngày, `adjustmentBasis: "unknown"` / `"not_applicable"`). |
+| `GET` | `/api/observed/assets/:symbol/history?from=…&to=…` | Public | Trả nến ngày KBS đã lưu (tối đa 32 ngày / chênh ≤ 31 ngày, `adjustmentBasis: "total_return_adjusted"` cho cổ phiếu / `"not_applicable"` cho chỉ số; `volume` nguyên ≥ 0 `shares` hoặc `null` / `not_available`). |
 | `GET` | `/api/observed/assets/:symbol/collection-status?from=…&to=…` | Public | Thống kê số nến theo trạng thái delivery tham chiếu (`non_atomic_read`). |
-| `GET` | `/api/observed/assets/latest?symbols=…` | Public | Đọc batch giá mới nhất cho 1–33 mã cổ phiếu registry (`200`, `400 invalid_query`, `503 observed_latest_unavailable`). |
+| `GET` | `/api/observed/assets/latest?symbols=…` | Public | Đọc batch giá mới nhất kèm `previousCandle` (nến liền trước đã lưu, hoặc `null`) cho 1–33 mã cổ phiếu registry (`200`, `400 invalid_query`, `503 observed_latest_unavailable`). |
 
 ### Gold Synthetic Reads (`GOLD_READS_ENABLED=true`, API-only)
 

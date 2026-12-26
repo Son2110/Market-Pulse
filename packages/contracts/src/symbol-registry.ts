@@ -7,7 +7,7 @@ export interface SymbolProfile {
   assetId: string;
   currency: "VND" | null;
   unit: "VND" | "index_point";
-  adjustmentBasis: "unknown" | "not_applicable";
+  adjustmentBasis: "total_return_adjusted" | "not_applicable";
   hotBasket?: boolean;
 }
 
@@ -44,7 +44,7 @@ function profile(entry: { symbol: string; assetType: string; exchange: string; h
     assetId: `VN:${entry.exchange}:${entry.symbol}`,
     currency: index ? null : "VND",
     unit: index ? "index_point" : "VND",
-    adjustmentBasis: index ? "not_applicable" : "unknown",
+    adjustmentBasis: index ? "not_applicable" : "total_return_adjusted",
     ...(entry.hotBasket === undefined ? {} : { hotBasket: entry.hotBasket }),
   };
 }

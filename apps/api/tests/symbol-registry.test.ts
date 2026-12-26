@@ -8,9 +8,9 @@ test("registry derives canonical equity and index profiles for VN30, representat
   assert.equal(REGISTERED_SYMBOLS.length, 34);
   assert.equal(REGISTERED_SYMBOLS.filter(item => item.hotBasket === true).length, 31);
   assert.deepEqual(REGISTERED_SYMBOLS.filter(item => item.hotBasket === false).map(item => item.symbol), ["SHS", "PVS", "BSR"]);
-  assert.deepEqual(symbolProfile("FPT"), { symbol: "FPT", assetType: "equity", exchange: "HOSE", assetId: "VN:HOSE:FPT", currency: "VND", unit: "VND", adjustmentBasis: "unknown", hotBasket: true });
-  assert.deepEqual(symbolProfile("SHS"), { symbol: "SHS", assetType: "equity", exchange: "HNX", assetId: "VN:HNX:SHS", currency: "VND", unit: "VND", adjustmentBasis: "unknown", hotBasket: false });
-  assert.deepEqual(symbolProfile("BSR"), { symbol: "BSR", assetType: "equity", exchange: "HOSE", assetId: "VN:HOSE:BSR", currency: "VND", unit: "VND", adjustmentBasis: "unknown", hotBasket: false });
+  assert.deepEqual(symbolProfile("FPT"), { symbol: "FPT", assetType: "equity", exchange: "HOSE", assetId: "VN:HOSE:FPT", currency: "VND", unit: "VND", adjustmentBasis: "total_return_adjusted", hotBasket: true });
+  assert.deepEqual(symbolProfile("SHS"), { symbol: "SHS", assetType: "equity", exchange: "HNX", assetId: "VN:HNX:SHS", currency: "VND", unit: "VND", adjustmentBasis: "total_return_adjusted", hotBasket: false });
+  assert.deepEqual(symbolProfile("BSR"), { symbol: "BSR", assetType: "equity", exchange: "HOSE", assetId: "VN:HOSE:BSR", currency: "VND", unit: "VND", adjustmentBasis: "total_return_adjusted", hotBasket: false });
   assert.deepEqual(symbolProfile("VNINDEX"), { symbol: "VNINDEX", assetType: "index", exchange: "INDEX", assetId: "VN:INDEX:VNINDEX", currency: null, unit: "index_point", adjustmentBasis: "not_applicable", hotBasket: true });
   assert.equal(symbolProfileByAssetId("VN:HOSE:FPT")?.symbol, "FPT");
   assert.equal(symbolProfileByAssetId("VN:HNX:SHS")?.symbol, "SHS");
@@ -26,7 +26,7 @@ test("registry factory supports other exchanges and rejects malformed or duplica
     { symbol: "BSR", assetType: "equity", exchange: "UPCOM" }, { symbol: "VN30", assetType: "index", exchange: "INDEX" },
   ] });
   assert.deepEqual(registry.symbols.map(item => item.assetId), ["VN:HOSE:VCB", "VN:HNX:SHS", "VN:UPCOM:BSR", "VN:INDEX:VN30"]);
-  assert.equal(registry.profile("SHS")?.adjustmentBasis, "unknown");
+  assert.equal(registry.profile("SHS")?.adjustmentBasis, "total_return_adjusted");
   assert.equal(registry.profile("VN30")?.currency, null);
   const entry = { symbol: "VCB", assetType: "equity", exchange: "HOSE" };
   for (const document of [

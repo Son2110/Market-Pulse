@@ -16,11 +16,11 @@ class SymbolRegistryTests(unittest.TestCase):
     def test_profiles_match_node_registry(self):
         self.assertEqual(len(REGISTERED_SYMBOLS), 34)
         self.assertEqual(PROFILES["FPT"], {"symbol": "FPT", "assetType": "equity", "exchange": "HOSE", "assetId": "VN:HOSE:FPT",
-                                           "currency": "VND", "unit": "VND", "adjustmentBasis": "unknown", "hotBasket": True})
+                                           "currency": "VND", "unit": "VND", "adjustmentBasis": "total_return_adjusted", "hotBasket": True})
         self.assertEqual(PROFILES["SHS"], {"symbol": "SHS", "assetType": "equity", "exchange": "HNX", "assetId": "VN:HNX:SHS",
-                                           "currency": "VND", "unit": "VND", "adjustmentBasis": "unknown", "hotBasket": False})
+                                           "currency": "VND", "unit": "VND", "adjustmentBasis": "total_return_adjusted", "hotBasket": False})
         self.assertEqual(PROFILES["BSR"], {"symbol": "BSR", "assetType": "equity", "exchange": "HOSE", "assetId": "VN:HOSE:BSR",
-                                           "currency": "VND", "unit": "VND", "adjustmentBasis": "unknown", "hotBasket": False})
+                                           "currency": "VND", "unit": "VND", "adjustmentBasis": "total_return_adjusted", "hotBasket": False})
         self.assertEqual(PROFILES["VNINDEX"], {"symbol": "VNINDEX", "assetType": "index", "exchange": "INDEX", "assetId": "VN:INDEX:VNINDEX",
                                                "currency": None, "unit": "index_point", "adjustmentBasis": "not_applicable", "hotBasket": True})
         self.assertIsNone(symbol_profile("fpt"))

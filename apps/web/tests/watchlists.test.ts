@@ -28,7 +28,7 @@ function history(): HistoryResponse {
 const searchResult: SearchResponse = { data: [], meta: { scope: "fixture equities", dataset: "fixture / unknown", label: "SYNTHETIC FIXTURE — NOT MARKET DATA", provider: "marketpulse-fixture", asOf: null } };
 function observedCandle(symbol = "FPT", close = "101000.123456789123456789"): ObservedCandle {
   return {
-    assetId: `VN:HOSE:${symbol}`, tradingDate: "2026-11-02", interval: "1d", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh", adjustmentBasis: "unknown",
+    assetId: `VN:HOSE:${symbol}`, tradingDate: "2026-11-02", interval: "1d", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh", adjustmentBasis: "total_return_adjusted",
     open: "100000", high: "110000", low: "90000", close, volume: null, volumeUnit: "not_available",
     providerTimeLabel: "2026-11-02 00:00:00", timeProvenance: "provider_naive_calendar_label", sourceAsOf: null, collectedAt: "2026-11-03T07:00:00.123456+07:00",
     source: { provider: "KBS", connector: "vnstock", connectorVersion: "4.0.8", dependencyVersion: "2.6.2", mode: "observed" }, barId: "a".repeat(64), contentDigest: "b".repeat(64),
@@ -45,6 +45,7 @@ function observedBatchResponse(symbols: readonly string[], candles: Record<strin
           symbol,
           asset: candle ? { assetId: `VN:HOSE:${symbol}`, symbol, assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" } : null,
           candle,
+          previousCandle: null,
         };
       }),
     },

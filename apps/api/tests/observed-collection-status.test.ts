@@ -78,7 +78,7 @@ test("collection status reuses bounded indexed selection and deduplicates the pr
         return { limit: (limit: number) => { assert.equal(limit, 32); return { toArray: async () => [receipt("private-delivery", "running")] }; } };
       }
       assert.equal(name, "observed_candles_latest");
-      assert.deepEqual(filter, { "record.assetId": "VN:HOSE:FPT", "record.tradingDate": { $gte: range.from, $lte: range.to }, "record.source.provider": "KBS", "record.interval": "1d", "record.adjustmentBasis": "unknown" });
+      assert.deepEqual(filter, { "record.assetId": "VN:HOSE:FPT", "record.tradingDate": { $gte: range.from, $lte: range.to }, "record.source.provider": "KBS", "record.interval": "1d", "record.adjustmentBasis": "total_return_adjusted" });
       const opts = options as { projection?: unknown; maxTimeMS?: number; timeoutMS?: number; timeoutMode?: string; hint?: string };
       assert.deepEqual(opts.projection, withDelivery ? { ...observedCandleProjection, deliveryId: 1 } : observedCandleProjection);
       assert.equal(opts.hint, "asset_daily_history");

@@ -31,7 +31,7 @@
         "currency": "VND",
         "unit": "VND",
         "timezone": "Asia/Ho_Chi_Minh",
-        "adjustmentBasis": "unknown",
+        "adjustmentBasis": "total_return_adjusted",
         "open": "1200",
         "high": "1500",
         "low": "1000",
@@ -49,8 +49,8 @@
           "dependencyVersion": "2.6.2",
           "mode": "observed"
         },
-        "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-        "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+        "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+        "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
       }
     ]
   },
@@ -793,7 +793,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -811,8 +811,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -821,7 +821,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -839,8 +839,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             }
           ]
         ]
@@ -863,7 +863,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -881,8 +881,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -891,7 +891,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -909,8 +909,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -919,7 +919,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -937,8 +937,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -947,7 +947,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -965,8 +965,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -975,7 +975,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -993,8 +993,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1003,7 +1003,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1021,8 +1021,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1031,7 +1031,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1049,8 +1049,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1059,7 +1059,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1077,8 +1077,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1087,7 +1087,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1105,8 +1105,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1115,7 +1115,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1133,8 +1133,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1143,7 +1143,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1161,8 +1161,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1171,7 +1171,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1189,8 +1189,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1199,7 +1199,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1217,8 +1217,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1227,7 +1227,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1245,8 +1245,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1255,7 +1255,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1273,8 +1273,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1283,7 +1283,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1301,8 +1301,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1311,7 +1311,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1329,8 +1329,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1339,7 +1339,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1357,8 +1357,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1367,7 +1367,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1385,8 +1385,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1395,7 +1395,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1413,8 +1413,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1423,7 +1423,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1441,8 +1441,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1451,7 +1451,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1469,8 +1469,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1479,7 +1479,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1497,8 +1497,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1507,7 +1507,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1525,8 +1525,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1535,7 +1535,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1553,8 +1553,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1563,7 +1563,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1581,8 +1581,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1591,7 +1591,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1609,8 +1609,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1619,7 +1619,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1637,8 +1637,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1647,7 +1647,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1665,8 +1665,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1675,7 +1675,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1693,8 +1693,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1703,7 +1703,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1721,8 +1721,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1731,7 +1731,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1749,8 +1749,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             },
             {
               "assetId": "VN:HOSE:FPT",
@@ -1759,7 +1759,7 @@
               "currency": "VND",
               "unit": "VND",
               "timezone": "Asia/Ho_Chi_Minh",
-              "adjustmentBasis": "unknown",
+              "adjustmentBasis": "total_return_adjusted",
               "open": "1200",
               "high": "1500",
               "low": "1000",
@@ -1777,8 +1777,8 @@
                 "dependencyVersion": "2.6.2",
                 "mode": "observed"
               },
-              "barId": "189b7622dcafdc867151900bd4e19a41ce3d1f090c986463adcb47a682910692",
-              "contentDigest": "17361feb16341f930b161f4110d93adfcc0c2bcf0fe008e82116e9bc65ba3f03"
+              "barId": "a3e3f6e94ff78512ec04f90440046809ab25c7dfdff77600c7cab53131c0fff6",
+              "contentDigest": "5f941851fa7f02f3d8ec50a16c44e258eca5f7150836cfb45e065ab35ace059e"
             }
           ]
         ]
@@ -1811,6 +1811,136 @@
             "close"
           ],
           "1300\r\n"
+        ]
+      ],
+      "rehash": true
+    },
+    {
+      "name": "valid equity volume shares",
+      "valid": true,
+      "sets": [
+        [
+          [
+            "candles",
+            0,
+            "volume"
+          ],
+          125000
+        ],
+        [
+          [
+            "candles",
+            0,
+            "volumeUnit"
+          ],
+          "shares"
+        ]
+      ],
+      "rehash": true
+    },
+    {
+      "name": "valid equity volume zero shares",
+      "valid": true,
+      "sets": [
+        [
+          [
+            "candles",
+            0,
+            "volume"
+          ],
+          0
+        ],
+        [
+          [
+            "candles",
+            0,
+            "volumeUnit"
+          ],
+          "shares"
+        ]
+      ],
+      "rehash": true
+    },
+    {
+      "name": "invalid equity volume null with shares",
+      "valid": false,
+      "sets": [
+        [
+          [
+            "candles",
+            0,
+            "volume"
+          ],
+          null
+        ],
+        [
+          [
+            "candles",
+            0,
+            "volumeUnit"
+          ],
+          "shares"
+        ]
+      ],
+      "rehash": true
+    },
+    {
+      "name": "invalid equity negative volume shares",
+      "valid": false,
+      "sets": [
+        [
+          [
+            "candles",
+            0,
+            "volume"
+          ],
+          -1
+        ],
+        [
+          [
+            "candles",
+            0,
+            "volumeUnit"
+          ],
+          "shares"
+        ]
+      ],
+      "rehash": true
+    },
+    {
+      "name": "invalid equity float volume shares",
+      "valid": false,
+      "sets": [
+        [
+          [
+            "candles",
+            0,
+            "volume"
+          ],
+          10.5
+        ],
+        [
+          [
+            "candles",
+            0,
+            "volumeUnit"
+          ],
+          "shares"
+        ]
+      ],
+      "rehash": true
+    },
+    {
+      "name": "invalid equity adjustmentBasis unknown",
+      "valid": false,
+      "sets": [
+        [
+          [
+            "candles",
+            0,
+            "adjustmentBasis"
+          ],
+          "unknown"
         ]
       ],
       "rehash": true

@@ -56,6 +56,14 @@ def validate_observed_candles(document: object) -> list[str]:
             result.append("candle asset/unit mismatch")
         if row["adjustmentBasis"] != profile["adjustmentBasis"]:
             result.append("unsupported adjustment basis")
+        if profile["assetType"] == "index":
+            if row["volume"] is not None or row["volumeUnit"] != "not_available":
+                result.append("invalid volume")
+        elif not (
+            (row["volume"] is None and row["volumeUnit"] == "not_available")
+            or (isinstance(row["volume"], int) and not isinstance(row["volume"], bool) and row["volume"] >= 0 and row["volumeUnit"] == "shares")
+        ):
+            result.append("invalid volume")
         if any(not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]*[1-9])?", row[key]) for key in ("open", "high", "low", "close")):
             result.append("noncanonical OHLC decimal")
             continue

@@ -1,5 +1,11 @@
 import type { Document } from "mongodb";
 
+function mapBsonType(value: unknown): unknown {
+  const expand = (entry: unknown) => (entry === "integer" ? ["int", "long", "double"] : [entry]);
+  if (Array.isArray(value)) return [...new Set(value.flatMap(expand))];
+  return value === "integer" ? ["int", "long", "double"] : value;
+}
+
 /**
  * Translates a JSON Schema subset into MongoDB's `$jsonSchema` validator dialect.
  * Pass `defs` to resolve nested `$ref` entries; `if`/`then`/`else` clauses are lowered to `anyOf`/`allOf`/`not`.
@@ -13,7 +19,7 @@ export function toMongoJsonSchema(input: Document, defs?: Document): Document {
   const output: Document = {};
   for (const [key, value] of Object.entries(input)) {
     if (key === "format") continue;
-    if (key === "type") output.bsonType = value;
+    if (key === "type") output.bsonType = mapBsonType(value);
     else if (key === "const") output.enum = [value];
     else if (key === "properties") {
       output.properties = Object.fromEntries(

@@ -46,7 +46,7 @@ export function parseObservedLatestQuery(originalUrl: string, registry: SymbolRe
 export function observedLatestBatchResponse(
   symbols: readonly string[],
   assetsById: ReadonlyMap<string, unknown>,
-  candlesByAssetId: ReadonlyMap<string, unknown>,
+  candlesByAssetId: ReadonlyMap<string, readonly unknown[]>,
   registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY,
 ): ObservedLatestBatch {
   for (const assetId of candlesByAssetId.keys()) {
@@ -60,24 +60,38 @@ export function observedLatestBatchResponse(
     const assetDoc = assetsById.get(profile.assetId);
     if (!assetDoc) {
       if (candlesByAssetId.has(profile.assetId)) invalid();
-      return { symbol, asset: null, candle: null };
+      return { symbol, asset: null, candle: null, previousCandle: null };
     }
     const validated = validatedObservedAsset(symbol, assetDoc, registry);
     dataset ??= validated.dataset as unknown as ObservedDataset;
-    const candleDoc = candlesByAssetId.get(profile.assetId);
-    if (!candleDoc) {
-      return { symbol, asset: validated.asset as unknown as ObservedEquityAsset, candle: null };
+    const candleDocs = candlesByAssetId.get(profile.assetId);
+    if (!candleDocs) {
+      return { symbol, asset: validated.asset as unknown as ObservedEquityAsset, candle: null, previousCandle: null };
     }
-    const tradingDate = object(object(candleDoc).record).tradingDate;
+    if (candleDocs.length < 1 || candleDocs.length > 2) invalid();
+    const latestDoc = candleDocs[0]!;
+    const tradingDate = object(object(latestDoc).record).tradingDate;
     if (typeof tradingDate !== "string" || !validObservedDate(tradingDate)) invalid();
-    const history = observedHistoryResponse(symbol, { from: tradingDate, to: tradingDate }, assetDoc, [candleDoc], registry);
+    const history = observedHistoryResponse(symbol, { from: tradingDate, to: tradingDate }, assetDoc, [latestDoc], registry);
     const candle = history.data.candles[0];
     if (!candle) invalid();
+    let previousCandle: ContractObservedCandle | null = null;
+    if (candleDocs.length === 2) {
+      const prevDoc = candleDocs[1]!;
+      const prevDate = object(object(prevDoc).record).tradingDate;
+      // Validate independently so a gap exceeding 31 calendar days still passes.
+      if (typeof prevDate !== "string" || !validObservedDate(prevDate) || prevDate >= tradingDate) invalid();
+      const prevHistory = observedHistoryResponse(symbol, { from: prevDate, to: prevDate }, assetDoc, [prevDoc], registry);
+      const prev = prevHistory.data.candles[0];
+      if (!prev) invalid();
+      previousCandle = prev as unknown as ContractObservedCandle;
+    }
     hasCandle = true;
     return {
       symbol,
       asset: history.data.asset as unknown as ObservedEquityAsset,
       candle: candle as unknown as ContractObservedCandle,
+      previousCandle,
     };
   });
   return {
@@ -184,6 +198,11 @@ export function observedHistoryResponse(
     if (stored.schemaVersion !== "2.0.0" || !datasetShape(stored.dataset) || canonicalJson(stored.dataset as Json) !== canonicalJson(dataset) || !candleShape(row)) invalid();
     if (["assetId", "currency", "unit", "timezone"].some(key => row[key] !== asset[key])
       || row.adjustmentBasis !== adjustmentBasis || row.tradingDate < range.from || row.tradingDate > range.to || row.tradingDate <= previous) invalid();
+    const validVolume = asset.assetType === "index"
+      ? row.volume === null && row.volumeUnit === "not_available"
+      : (row.volume === null && row.volumeUnit === "not_available")
+        || (typeof row.volume === "number" && Number.isSafeInteger(row.volume) && row.volume >= 0 && row.volumeUnit === "shares");
+    if (!validVolume) invalid();
     previous = row.tradingDate;
     const label = row.providerTimeLabel as string;
     try { collectedOrder(`${label.replace(" ", "T")}${label.length === 16 ? ":00" : ""}Z`); } catch { invalid(); }
