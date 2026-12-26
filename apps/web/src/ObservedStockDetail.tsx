@@ -137,10 +137,11 @@ export default function ObservedStockDetail({ symbol, mode }: { symbol: string |
       {profile && <section className="detail-card observed-range-card" aria-labelledby="observed-range-heading"><h2 id="observed-range-heading">Khoảng ngày đã chọn</h2>
         <form action={`/stocks/${encodeURIComponent(profile.symbol)}`} className="observed-range-form" onSubmit={(event: FormEvent<HTMLFormElement>) => {
           event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          const nextFrom = String(data.get("from") ?? "");
-          const nextTo = String(data.get("to") ?? "");
-          void navigate(buildDetailHref(profile.symbol, "observed", search, { from: nextFrom, to: nextTo }, searchOrigin));
+          const query = new URLSearchParams();
+          for (const [key, value] of new FormData(event.currentTarget).entries()) {
+            if (typeof value === "string") query.append(key, value);
+          }
+          void navigate(`/stocks/${encodeURIComponent(profile.symbol)}?${query}`);
         }}><input type="hidden" name="source" value="observed" />{(searchOrigin === "observed" || DEFAULT_MARKET_SOURCE === "observed") && <input type="hidden" name="searchSource" value={searchOrigin} />}{search && <input type="hidden" name="search" value={search} />}
           <label htmlFor="observed-from">Từ ngày<input key={`from:${from}`} id="observed-from" type="date" name="from" required defaultValue={from} disabled={windowLoading} aria-describedby="observed-range-help" /></label>
           <label htmlFor="observed-to">Đến ngày<input key={`to:${to}`} id="observed-to" type="date" name="to" required defaultValue={to} disabled={windowLoading} aria-describedby="observed-range-help" /></label><button className="primary-button" type="submit" disabled={windowLoading}>Xem dữ liệu</button>
