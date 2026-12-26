@@ -30,6 +30,107 @@ interface FixtureSearchMeta {
 }
 
 export type SearchSource = "fixture" | "observed";
+export type SearchExchange = "HOSE" | "HNX" | "UPCOM";
+export type SearchExchangeFilter = "ALL" | SearchExchange;
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+const EXCHANGE_ORDER: readonly SearchExchange[] = ["HOSE", "HNX", "UPCOM"];
+const RECENT_STORAGE_KEY = "mp:recent-searches:v1";
+const MAX_RECENT_SEARCHES = 5;
+
+/** Extracts the exchange code from an asset's explicit exchange property or canonical assetId. */
+export function assetExchange(asset: SearchResult["asset"]): SearchExchange {
+  if (asset.exchange) return asset.exchange;
+  const matched = /^VN:(HOSE|HNX|UPCOM):/.exec(asset.assetId)?.[1];
+  return matched === "HNX" || matched === "UPCOM" ? matched : "HOSE";
+}
+
+/** Lists distinct exchanges present in search results in canonical order. */
+export function availableExchanges(results: readonly SearchResult[]): SearchExchange[] {
+  const present = new Set(results.map(item => assetExchange(item.asset)));
+  return EXCHANGE_ORDER.filter(exchange => present.has(exchange));
+}
+
+/** Filters search results client-side by exchange and stored observed availability. */
+export function filterSearchResults(
+  results: readonly SearchResult[],
+  options: { exchange: SearchExchangeFilter; storedOnly: boolean },
+): SearchResult[] {
+  return results.filter(item => {
+    if (options.exchange !== "ALL" && assetExchange(item.asset) !== options.exchange) return false;
+    if (options.storedOnly && item.hasData !== true) return false;
+    return true;
+  });
+}
+
+function browserStorage(): StorageLike | null {
+  try {
+    return typeof globalThis.localStorage === "object" && globalThis.localStorage ? globalThis.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeRecentKey(query: string): string {
+  return query.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+}
+
+function readRecentMap(storage: StorageLike | null): Record<SearchSource, string[]> {
+  const fallback: Record<SearchSource, string[]> = { fixture: [], observed: [] };
+  if (!storage) return fallback;
+  try {
+    const raw = storage.getItem(RECENT_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    if (!record(parsed)) return fallback;
+    for (const source of ["fixture", "observed"] as const) {
+      const list = parsed[source];
+      if (Array.isArray(list)) {
+        fallback[source] = list
+          .filter((item): item is string => typeof item === "string" && item.trim().length > 0 && Array.from(item).length <= 100)
+          .slice(0, MAX_RECENT_SEARCHES);
+      }
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Reads recent search queries for the given source from localStorage (fails soft if blocked). */
+export function readRecentSearches(source: SearchSource, storage: StorageLike | null = browserStorage()): string[] {
+  return readRecentMap(storage)[source];
+}
+
+/** Persists a recent search query (deduped case/diacritic-insensitively, capped at 5 per source). */
+export function recordRecentSearch(source: SearchSource, query: string, storage: StorageLike | null = browserStorage()): string[] {
+  const trimmed = query.trim();
+  if (!trimmed || queryError(trimmed) !== null) return readRecentSearches(source, storage);
+  const map = readRecentMap(storage);
+  const key = normalizeRecentKey(trimmed);
+  const next = [trimmed, ...map[source].filter(item => normalizeRecentKey(item) !== key)].slice(0, MAX_RECENT_SEARCHES);
+  map[source] = next;
+  if (storage) {
+    try { storage.setItem(RECENT_STORAGE_KEY, JSON.stringify(map)); } catch { /* ignore quota/privacy errors */ }
+  }
+  return next;
+}
+
+/** Clears recent search queries for the given source from localStorage. */
+export function clearRecentSearches(source: SearchSource, storage: StorageLike | null = browserStorage()): string[] {
+  const map = readRecentMap(storage);
+  map[source] = [];
+  if (storage) {
+    try {
+      if (map.fixture.length === 0 && map.observed.length === 0) storage.removeItem(RECENT_STORAGE_KEY);
+      else storage.setItem(RECENT_STORAGE_KEY, JSON.stringify(map));
+    } catch { /* ignore quota/privacy errors */ }
+  }
+  return [];
+}
 export interface ObservedSearchMeta {
   scope: "stored observed equities"; label: string; provider: "KBS";
   dataset: { mode: "observed"; label: "OBSERVED KBS DAILY CANDLES — FRESHNESS UNKNOWN"; freshness: "unknown"; sessionCalendar: "unverified" } | null;

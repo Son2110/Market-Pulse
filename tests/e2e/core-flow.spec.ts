@@ -76,10 +76,14 @@ test("search source tabs preserve only the committed URL query across drafts and
 
 test("observed catalog UI states and search origin continuity with explicit stub responses", async ({ page }) => {
   const body = {
-    data: [{ asset: { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" }, companyName: "Công ty Cổ phần FPT", aliases: ["FPT"],
-      reference: { origin: "curated_reference", officialSources: ["https://fpt.com/vi/nha-dau-tu/thong-tin-co-phieu"], reviewedOn: "2026-09-29" } }],
-    meta: { scope: "stored observed equities", label: "STORED OBSERVED ASSET CATALOG — COVERAGE LIMITED TO FPT", provider: "KBS", dataset: { mode: "observed", label: "OBSERVED KBS DAILY CANDLES — FRESHNESS UNKNOWN", freshness: "unknown", sessionCalendar: "unverified" },
-      sourceAsOf: null, collectedAt: null, freshness: "unknown", coverage: ["FPT"], availability: "catalog_only", assetOrigin: "stored_observed_asset" },
+    data: [
+      { asset: { assetId: "VN:HOSE:FPT", symbol: "FPT", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" }, companyName: "Công ty Cổ phần FPT", aliases: ["FPT"], hasData: true,
+        reference: { origin: "curated_reference", officialSources: ["https://fpt.com/vi/nha-dau-tu/thong-tin-co-phieu"], reviewedOn: "2026-09-29" } },
+      { asset: { assetId: "VN:HNX:SHS", symbol: "SHS", assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" }, companyName: "Công ty Cổ phần Chứng khoán Sài Gòn - Hà Nội", aliases: ["SHS"], hasData: false,
+        reference: { origin: "curated_reference", officialSources: ["https://www.shs.com.vn"], reviewedOn: "2026-09-29" } },
+    ],
+    meta: { scope: "stored observed equities", label: "STORED OBSERVED ASSET CATALOG — COVERAGE LIMITED TO FPT, SHS", provider: "KBS", dataset: { mode: "observed", label: "OBSERVED KBS DAILY CANDLES — FRESHNESS UNKNOWN", freshness: "unknown", sessionCalendar: "unverified" },
+      sourceAsOf: null, collectedAt: null, freshness: "unknown", coverage: ["FPT", "SHS"], availability: "catalog_only", assetOrigin: "stored_observed_asset" },
   };
   let fail = true; let release: (() => void) | undefined; let fixtureRequests = 0;
   page.on("request", request => { if (new URL(request.url()).pathname === "/api/assets/search") fixtureRequests++; });
@@ -111,7 +115,16 @@ test("observed catalog UI states and search origin continuity with explicit stub
   fail = false; await page.getByRole("button", { name: "Thử lại", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Xem thông tin FPT/ })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("complementary", { name: "Công ty Cổ phần FPT", exact: true })).toContainText("tham chiếu do dự án tuyển chọn");
+  await page.getByRole("group", { name: "Lọc theo sàn", exact: true }).getByRole("button", { name: "HNX", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Xem thông tin SHS/ })).toBeVisible();
+  await page.getByRole("group", { name: "Lọc theo trạng thái dữ liệu", exact: true }).getByRole("button", { name: "Đã có dữ liệu lưu (1)", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Không có mã khớp bộ lọc hiện tại", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Xóa bộ lọc", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Xem thông tin FPT/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Tìm lại ERROR", exact: true })).toBeVisible();
   await noOverflow(page); expect(fixtureRequests).toBe(0);
+  await page.getByRole("button", { name: "Xóa lịch sử", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Tìm lại ERROR", exact: true })).toHaveCount(0);
   await page.reload();
   const link = page.getByRole("link", { name: "Xem chi tiết & biểu đồ ngày →", exact: true });
   await expect(link).toHaveAttribute("href", /source=observed.*search=ERROR.*searchSource=observed/);
@@ -418,6 +431,16 @@ test("observed watchlist handles source tabs, stored catalog search, exact FPT c
   await expect(fptRow).toContainText(candle.providerTimeLabel);
   await expect(fptRow).toContainText(candle.collectedAt);
   await expect(fptRow.getByRole("link", { name: "FPT ↗", exact: true })).toHaveAttribute("href", "/stocks/FPT?source=observed&window=latest&searchSource=observed");
+  const wlSummary = page.getByRole("region", { name: "Tóm tắt danh sách theo dõi", exact: true });
+  await expect(wlSummary).toContainText("Có dữ liệu lưu: 1/2 mã");
+  const sortChange = wlSummary.getByRole("button", { name: "Thay đổi %", exact: true });
+  const sortSaved = wlSummary.getByRole("button", { name: "Thứ tự lưu", exact: true });
+  await sortChange.click();
+  await expect(sortChange).toHaveAttribute("aria-pressed", "true");
+  await expect(table.locator("tbody tr").first()).toContainText("FPT");
+  await sortSaved.click();
+  await expect(sortSaved).toHaveAttribute("aria-pressed", "true");
+  await expect(table.locator("tbody tr").first()).toContainText("FPT");
   expect(fixtureCalls).toBe(0);
   await noOverflow(page);
   await page.goto("/watchlists?source=unknown");

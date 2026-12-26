@@ -113,3 +113,42 @@ test("observed search validates query before readiness/read, sanitizes errors an
   assert.equal(response.status, 503); assert.equal(calls, 1);
   assert.equal((await fetch(`${base}/api/assets/search?q=FPT`)).status, 404);
 });
+
+test("observed catalog ranks exact symbol before prefix before substring/alias and prefers hasData within tier", async () => {
+  const payload = observed();
+  const vcbProfile = REGISTERED_SYMBOLS.find(item => item.symbol === "VCB")!;
+  const shsProfile = REGISTERED_SYMBOLS.find(item => item.symbol === "SHS")!;
+  const shsStored = {
+    record: { assetId: shsProfile.assetId, symbol: shsProfile.symbol, assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" },
+    rowDigest: digest({ assetId: shsProfile.assetId, symbol: shsProfile.symbol, assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" }),
+    dataset: payload.dataset,
+    schemaVersion: payload.schemaVersion,
+    firstDeliveryId: "private-shs",
+  };
+  const vcbStored = {
+    record: { assetId: vcbProfile.assetId, symbol: vcbProfile.symbol, assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" },
+    rowDigest: digest({ assetId: vcbProfile.assetId, symbol: vcbProfile.symbol, assetType: "equity", currency: "VND", unit: "VND", timezone: "Asia/Ho_Chi_Minh" }),
+    dataset: payload.dataset,
+    schemaVersion: payload.schemaVersion,
+    firstDeliveryId: "private-vcb",
+  };
+  const db = { collection: () => ({ find: () => ({ limit: () => ({ toArray: async () => [{ ...shsStored, _id: shsProfile.assetId }, { ...vcbStored, _id: vcbProfile.assetId }] }) }) }) } as unknown as Db;
+  const service = new ObservedSearchService(db, 123);
+
+  const byS = await service.search("S");
+  const sSymbols = byS.data.map(item => item.asset.symbol);
+  // Tier 1 (starts with S): SHS (hasData: true) comes first before other S* prefixes (A-Z).
+  assert.equal(sSymbols[0], "SHS");
+  assert.equal(byS.data[0]!.hasData, true);
+  assert.equal(sSymbols[1], "SAB");
+  // Tier 2 (contains S or name/alias match) follows all S* prefixes.
+  assert(sSymbols.indexOf("STB") < sSymbols.indexOf("BSR"));
+
+  const byB = await service.search("B");
+  const bSymbols = byB.data.map(item => item.asset.symbol);
+  // Tier 1 (prefix B: BCM, BID, BSR, BVH) come before Tier 2 (VCB hasData: true beats ACB hasData: false).
+  assert.deepEqual(bSymbols.slice(0, 5), ["BCM", "BID", "BSR", "BVH", "VCB"]);
+
+  const exact = await service.search("BSR");
+  assert.equal(exact.data[0]!.asset.symbol, "BSR");
+});

@@ -6,7 +6,14 @@ import { detailHref, formatObservedVolume, observedCloseChange, type ObservedCan
 import { overviewHref } from "./observed-market-overview.js";
 import { searchRootHref } from "./stock-search.js";
 import { equityProfile } from "./symbol-registry.js";
-import { WatchlistSession, watchlistHref, watchlistMode } from "./watchlist-session.js";
+import {
+  WatchlistSession,
+  sortWatchlistSymbols,
+  watchlistHref,
+  watchlistMode,
+  watchlistObservedSummary,
+  type WatchlistSortKey,
+} from "./watchlist-session.js";
 import { watchlistName, type WatchlistMutation } from "./watchlist-api.js";
 import { closingSummary, type HistoryResponse } from "./stock-detail.js";
 import SiteHeader from "./SiteHeader.js";
@@ -63,6 +70,7 @@ function WatchlistView({ source }: { source: "fixture" | "observed" }) {
   const [rename, setRename] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [invalid, setInvalid] = useState("");
+  const [sort, setSort] = useState<WatchlistSortKey>("saved");
   const nameInput = useRef<HTMLInputElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const mounted = useRef(false);
@@ -104,6 +112,9 @@ function WatchlistView({ source }: { source: "fixture" | "observed" }) {
     return <form className="wl-name-form" onSubmit={submitName} noValidate><div><label htmlFor="wl-name">{create ? "Tên danh sách mới" : "Tên mới"}</label><input ref={nameInput} id="wl-name" value={name} disabled={disabled} onChange={(event) => { setName(event.target.value); setInvalid(""); }} aria-invalid={!!invalid} aria-describedby="wl-status" placeholder="Cổ phiếu quan tâm" /></div><button type="submit" className="primary-button" disabled={disabled}>{create ? "Tạo danh sách" : "Lưu tên"}</button>{!create && <button type="button" className="secondary-button" disabled={disabled} onClick={() => { setRename(false); setInvalid(""); }}>Hủy đổi tên</button>}</form>;
   }
   const accountHref = observed ? "/account?source=observed" : DEFAULT_MARKET_SOURCE === "observed" ? "/account?source=fixture" : "/account";
+  const dateLabel = (value: string) => value.split("-").reverse().join("/");
+  const summary = observed && list && list.symbols.length > 0 ? watchlistObservedSummary(list.symbols, state.rows) : null;
+  const orderedSymbols = observed && list ? sortWatchlistSymbols(list.symbols, state.rows, sort) : (list?.symbols ?? []);
   return <div className="account-shell"><a className="skip-link" href="#main">Đến danh sách theo dõi</a><SiteHeader active="watchlists" marketHref={overviewHref(source)} searchHref={searchRootHref(source)} watchlistHref={watchlistHref(source)} accountHref={accountHref} />
     <main id="main" className="page wl-page"><div className="wl-heading"><div><p className="eyebrow">Không gian nghiên cứu</p><h1>Danh sách theo dõi</h1><p className="intro">{observed ? "Một danh sách riêng của tài khoản; chế độ dữ liệu đã lưu đọc danh mục cổ phiếu observed trong registry và quan sát đã lưu từ KBS." : "Một danh sách riêng, tối đa 10 cổ phiếu trong danh mục demo."}</p><WatchlistSourceLinks selected={source} /></div><Link to={accountHref}>Quản lý tài khoản →</Link></div>
       <div className="wl-notice">{observed ? <><strong>Dữ liệu đã lưu · KBS · Không phải giá thị trường hiện tại.</strong><p>OBSERVED KBS DAILY CANDLES — FRESHNESS UNKNOWN · KBS (vnstock) · VND · Việt Nam (UTC+7). Thời điểm nguồn, độ mới và độ đầy đủ chưa xác định; lịch phiên chưa xác minh. Giá cổ phiếu điều chỉnh tổng lợi nhuận (KBS). Phạm vi dữ liệu đã lưu bám theo danh mục cổ phiếu observed trong registry; không chuyển sang dữ liệu minh họa.</p></> : <><strong>Dữ liệu minh họa — không phải giá thị trường hiện tại.</strong><p>SYNTHETIC FIXTURE — NOT MARKET DATA · marketpulse-fixture · VND · Việt Nam (UTC+7). Độ mới: fixture / unknown. Lịch phiên chưa xác minh.</p></>}</div>
@@ -124,7 +135,27 @@ function WatchlistView({ source }: { source: "fixture" | "observed" }) {
             {state.search.phase === "error" && <button className="secondary-button" disabled={disabled} onClick={() => void manager.search(query)}>Tìm lại</button>}
             {state.search.response && <ul className="wl-search-results">{state.search.response.data.map((item) => { const symbol = item.asset.symbol, added = list.symbols.includes(symbol), exchange = item.asset.exchange ?? (/^VN:(HOSE|HNX|UPCOM):/.exec(item.asset.assetId)?.[1] ?? "HOSE"), dataStatus = observed && item.hasData !== undefined ? (item.hasData ? " · Đã có dữ liệu lưu" : " · Chưa thu thập dữ liệu") : ""; return <li key={symbol}><div><strong>{symbol}</strong><span>{item.companyName}</span><span className="small muted">{exchange} · VND{dataStatus}</span></div><button className="secondary-button" disabled={disabled || added || list.symbols.length >= 10} aria-label={added ? `${symbol} đã có trong danh sách` : `Thêm ${symbol}`} onClick={() => void action({ kind: "add", id: list.id, symbol })}>{added ? "Đã thêm" : list.symbols.length >= 10 ? "Đủ 10 mã" : "+ Thêm"}</button></li>; })}</ul>}
           </div>
-          {!list.symbols.length ? <div className="wl-state"><span className="wl-state-icon" aria-hidden="true">▤</span><h3>Danh sách chưa có cổ phiếu</h3><p>Tìm mã hoặc tên doanh nghiệp phía trên để thêm mã đầu tiên.</p></div> : <div className="wl-table-wrap"><table className="wl-table"><caption className="sr-only">{observed ? "Cổ phiếu theo dõi và giá đóng cửa từ dữ liệu đã lưu" : "Cổ phiếu theo dõi và giá đóng cửa từ fixture"}</caption><thead><tr><th scope="col">Cổ phiếu</th><th scope="col">{observed ? "Đóng cửa đã lưu" : "Đóng cửa mới nhất"}</th><th scope="col">{observed ? "Thay đổi / cơ sở điều chỉnh" : "Thay đổi / quan sát trước"}</th><th scope="col">{observed ? "Nhãn nguồn & thu thập" : "As-of (UTC+7)"}</th><th scope="col"><span className="sr-only">Thao tác</span></th></tr></thead><tbody>{list.symbols.map((symbol) => { const row = state.rows[symbol], profile = equityProfile(symbol), hasStoredRow = Boolean(row?.observedCandle), observedSubtitle = profile ? `${profile.exchange} · ${hasStoredRow ? "Dữ liệu đã lưu" : row?.phase === "ready" ? "Chưa thu thập dữ liệu" : "Cổ phiếu đã đăng ký"}` : "Ngoài phạm vi đã lưu"; return <tr key={symbol}><th scope="row">{observed && !profile ? `${symbol} ↗` : <Link to={observed ? detailHref(symbol, "observed", null, undefined, "observed") : detailHref(symbol, "fixture", null)}>{symbol} ↗</Link>}<span className="small muted">{observed ? observedSubtitle : (row?.response?.data.assets[0].exchange ?? "Cổ phiếu demo")}</span></th>{!observed && row?.phase === "ready" && row.response ? <MarketCells response={row.response} /> : observed && row?.phase === "ready" && row.observedCandle !== undefined ? <ObservedMarketCells symbol={symbol} candle={row.observedCandle} previousCandle={row.observedPreviousCandle ?? null} /> : <td colSpan={3} className="wl-row-status">{row?.message ?? (observed ? "Đang tải quan sát đã lưu…" : "Đang tải giá…")}{row?.phase === "error" && <button className="secondary-button" disabled={disabled} onClick={() => void manager.loadRow(symbol)}>Tải lại giá {symbol}</button>}</td>}<td><button className="secondary-button" disabled={disabled} aria-label={`Bỏ ${symbol} khỏi danh sách`} onClick={() => void action({ kind: "remove", id: list.id, symbol })}>Bỏ mã</button></td></tr>; })}</tbody></table></div>}
+          {!list.symbols.length ? <div className="wl-state"><span className="wl-state-icon" aria-hidden="true">▤</span><h3>Danh sách chưa có cổ phiếu</h3><p>Tìm mã hoặc tên doanh nghiệp phía trên để thêm mã đầu tiên.</p><Link className="detail-link" to={overviewHref(source)}>Xem tổng quan thị trường →</Link></div> : <>
+            {summary && (
+              <div className="wl-summary" role="region" aria-label="Tóm tắt danh sách theo dõi">
+                <div className="wl-summary-stats">
+                  <span className="observation-count">Có dữ liệu lưu: {summary.stored}/{summary.total} mã</span>
+                  <span className="small price-up">Tăng: {summary.advancing}</span>
+                  <span className="small price-down">Giảm: {summary.declining}</span>
+                  <span className="small muted">Đứng giá: {summary.unchanged}</span>
+                </div>
+                {summary.hasMixedDates && summary.dateRange && (
+                  <p className="small muted breadth-warning" role="note">Ngày quan sát mới nhất khác nhau ({dateLabel(summary.dateRange.first)} – {dateLabel(summary.dateRange.last)}).</p>
+                )}
+                <div className="wl-sort" role="group" aria-label="Sắp xếp danh sách theo dõi">
+                  <button type="button" className="secondary-button" aria-pressed={sort === "saved"} onClick={() => setSort("saved")}>Thứ tự lưu</button>
+                  <button type="button" className="secondary-button" aria-pressed={sort === "changePercent"} onClick={() => setSort("changePercent")}>Thay đổi %</button>
+                  <button type="button" className="secondary-button" aria-pressed={sort === "volume"} onClick={() => setSort("volume")}>Khối lượng</button>
+                </div>
+              </div>
+            )}
+            <div className="wl-table-wrap"><table className="wl-table"><caption className="sr-only">{observed ? "Cổ phiếu theo dõi và giá đóng cửa từ dữ liệu đã lưu" : "Cổ phiếu theo dõi và giá đóng cửa từ fixture"}</caption><thead><tr><th scope="col">Cổ phiếu</th><th scope="col">{observed ? "Đóng cửa đã lưu" : "Đóng cửa mới nhất"}</th><th scope="col">{observed ? "Thay đổi / cơ sở điều chỉnh" : "Thay đổi / quan sát trước"}</th><th scope="col">{observed ? "Nhãn nguồn & thu thập" : "As-of (UTC+7)"}</th><th scope="col"><span className="sr-only">Thao tác</span></th></tr></thead><tbody>{orderedSymbols.map((symbol) => { const row = state.rows[symbol], profile = equityProfile(symbol), hasStoredRow = Boolean(row?.observedCandle), observedSubtitle = profile ? `${profile.exchange} · ${hasStoredRow ? "Dữ liệu đã lưu" : row?.phase === "ready" ? "Chưa thu thập dữ liệu" : "Cổ phiếu đã đăng ký"}` : "Ngoài phạm vi đã lưu"; return <tr key={symbol}><th scope="row">{observed && !profile ? `${symbol} ↗` : <Link to={observed ? detailHref(symbol, "observed", null, undefined, "observed") : detailHref(symbol, "fixture", null)}>{symbol} ↗</Link>}<span className="small muted">{observed ? observedSubtitle : (row?.response?.data.assets[0].exchange ?? "Cổ phiếu demo")}</span></th>{!observed && row?.phase === "ready" && row.response ? <MarketCells response={row.response} /> : observed && row?.phase === "ready" && row.observedCandle !== undefined ? <ObservedMarketCells symbol={symbol} candle={row.observedCandle} previousCandle={row.observedPreviousCandle ?? null} /> : <td colSpan={3} className="wl-row-status">{row?.message ?? (observed ? "Đang tải quan sát đã lưu…" : "Đang tải giá…")}{row?.phase === "error" && <button className="secondary-button" disabled={disabled} onClick={() => void manager.loadRow(symbol)}>Tải lại giá {symbol}</button>}</td>}<td><button className="secondary-button" disabled={disabled} aria-label={`Bỏ ${symbol} khỏi danh sách`} onClick={() => void action({ kind: "remove", id: list.id, symbol })}>Bỏ mã</button></td></tr>; })}</tbody></table></div>
+          </>}
           <p className="wl-footnote small muted">{observed ? "Giá đóng cửa của các cổ phiếu trong danh mục observed giữ nguyên chuỗi thập phân từ quan sát đã lưu ở ngày giao dịch hợp lệ lớn nhất của từng mã; giá cổ phiếu điều chỉnh tổng lợi nhuận theo KBS (làm tròn VND); thay đổi được tính so với quan sát liền trước đã lưu (nếu có) và khối lượng tính bằng cổ phiếu (chưa tách khớp lệnh/thỏa thuận) khi nguồn cung cấp. Nguồn: KBS (vnstock) · tiền tệ/đơn vị: VND · múi giờ tài sản: Asia/Ho_Chi_Minh (UTC+7) · độ mới và độ đầy đủ chưa xác định · lịch phiên chưa xác minh. Nhãn nguồn không có múi giờ; thời điểm thu thập giữ múi giờ gốc và không phải market as-of. Các mã ngoài phạm vi danh mục cổ phiếu observed không chuyển sang dữ liệu minh họa." : "Thay đổi so với quan sát có sẵn trước đó, chưa xác nhận là phiên giao dịch trước. Nguồn: marketpulse-fixture · tiền tệ/đơn vị: VND · múi giờ: Asia/Ho_Chi_Minh (UTC+7) · độ mới chưa xác định · lịch phiên chưa xác minh. Cơ sở điều chỉnh được ghi theo từng mã; không có giá realtime."}</p>
         </>}
       </section>
