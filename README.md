@@ -6,9 +6,30 @@
 
 <p align="center"><strong>Full-stack, event-aware market intelligence platform for Vietnam — built with strict data provenance, durable ingestion, and compliance-first boundaries</strong></p>
 
-> **Project status · 27/12/2026:** Core phases 1–7A are merged on `main` (PRs #57–#73), including the modular monolith refactor, `@marketpulse/contracts`, multi-symbol EOD collector runner, VN30 breadth/movers analytics, ranked observed search, `react-router` v7 SPA with runtime `DEFAULT_MARKET_SOURCE`, multi-stage non-root Docker Compose stack, feature-flagged synthetic Gold Quotes (`/gold`), and link-only Market News (`/news`). Bounded local real-data acceptance is recorded in [REAL_DATA_CORE_AUDIT.md](docs/REAL_DATA_CORE_AUDIT.md). Per the [26/10/2026 scope amendment](docs/PRD.md), the entire **AI/ML price-forecast (P5)** scope is cancelled.
+<p align="center">
+  <a href="https://github.com/Son2110/Market-Pulse/actions/workflows/app-ci.yml"><img src="https://github.com/Son2110/Market-Pulse/actions/workflows/app-ci.yml/badge.svg" alt="Application CI"></a>
+  <a href="https://github.com/Son2110/Market-Pulse/actions/workflows/docs-ci.yml"><img src="https://github.com/Son2110/Market-Pulse/actions/workflows/docs-ci.yml/badge.svg" alt="Documentation CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/Node.js-22-339933.svg" alt="Node.js 22">
+  <img src="https://img.shields.io/badge/React-19-61DAFB.svg" alt="React 19">
+  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6.svg" alt="TypeScript 5.9">
+  <img src="https://img.shields.io/badge/MongoDB-8.0-47A248.svg" alt="MongoDB 8.0">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
+</p>
+
+> **Project status · 27/12/2026:** Core phases 1–7B are merged on `main` (PRs #57–#74), including the modular monolith refactor, `@marketpulse/contracts`, multi-symbol EOD collector runner, VN30 breadth/movers analytics, ranked observed search, `react-router` v7 SPA with runtime `DEFAULT_MARKET_SOURCE`, multi-stage non-root Docker Compose stack, feature-flagged synthetic Gold Quotes (`/gold`), link-only Market News (`/news`), and opt-in `scheduler` profile. Bounded local real-data acceptance is recorded in [REAL_DATA_CORE_AUDIT.md](docs/REAL_DATA_CORE_AUDIT.md). Per the [26/10/2026 scope amendment](docs/PRD.md), the entire **AI/ML price-forecast (P5)** scope is cancelled.
 
 MarketPulse VN brings Vietnamese equities, market indices, synthetic gold benchmarks, watchlists, and link-only financial news into one traceable research workflow. Every market figure carries explicit provenance (`source`, currency/unit, `Asia/Ho_Chi_Minh` timezone, `sourceAsOf` vs `collectedAt`, and `freshness`), and nearby news is presented strictly as context — never as causation or investment advice.
+
+## UI Screenshots
+
+Captured locally with Playwright against the synthetic `fixture` demo stack (no external market data):
+
+| Stock Detail (`/stocks/FPT`, 1280×800) | Market Overview (`/market`, 1280×800) |
+|---|---|
+| ![Stock Detail FPT screenshot](docs/assets/screenshots/stock-detail.png) | ![Market Overview VN-Index screenshot](docs/assets/screenshots/market-overview.png) |
+| **Link-Only Market News (`/news`, 1280×800)** | **Mobile Search (`/`, 390×844)** |
+| ![Link-only Market News screenshot](docs/assets/screenshots/news-link-only.png) | <img src="docs/assets/screenshots/mobile-search.png" alt="Mobile Stock Search screenshot" width="260"> |
 
 ## Key Features & Routes
 
@@ -128,4 +149,4 @@ docker compose --profile scheduler config -q
 
 MarketPulse VN is a portfolio and engineering research project. It is **not** an investment adviser, broker, or live trading feed. Data shown in default mode is synthetic demonstration data; default `/news` links use RFC 2606 `.invalid` placeholder URLs rather than live third-party articles. Market association is never presented as causation.
 
-No open-source license has been selected yet.
+Source code is licensed under the [MIT License](LICENSE). That license covers only this repository's source code and packaged documentation — it does **not** grant redistribution or commercial rights over third-party market data, exchange feeds, or linked external articles.
