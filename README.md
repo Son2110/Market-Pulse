@@ -4,127 +4,128 @@
 
 <h1 align="center">MarketPulse VN</h1>
 
-<p align="center"><strong>Event-driven market intelligence for Vietnam</strong></p>
+<p align="center"><strong>Full-stack, event-aware market intelligence platform for Vietnam — built with strict data provenance, durable ingestion, and compliance-first boundaries</strong></p>
 
-**Project status · 12/11/2026 (scope amendment 26/10/2026):** the reproducible local fixture core has passed [Gate 5](docs/GATE_5_REVIEW.md). The A1–A4 foundation (dependency health & Redis/MongoDB recovery, [PR #39](https://github.com/Son2110/Market-Pulse/pull/39)), local EOD foundation and a bounded diagnostic sample for FPT/VNINDEX are merged. Under the [26/10/2026 scope amendment](docs/PRD.md), the project prioritizes real market data depth and **cancels the entire AI/ML price-forecast / P5 scope** (no probability forecasts, training, backtests, or shadow forecasts); optional nonforecast AI classification/summary is deferred and is not a core prerequisite. All four core web pages (search, stock detail/chart, VN-Index overview, and private watchlist) support opt-in `source=observed` backed by the 34-symbol registry (33 equities plus `VNINDEX`, search with `hasData`), while default reads remain synthetic fixture and `OBSERVED_READS_ENABLED` / `GOLD_READS_ENABLED` default to `false`. P1.2–P1.4 gold contract/storage/read API remain synthetic API-only (no gold UI or live gold collector), and P2.1 news research is closed as `RESEARCHED_WITH_BLOCKERS` (P2.2 unopened). End-to-end real-market-data acceptance, live daily activation, source freshness/completeness, equity adjustment, and upstream purpose-specific rights remain open gates; a fresh clone has no stored observed/gold data.
+> **Project status · 27/12/2026:** Core phases 1–7A are merged on `main` (PRs #57–#73), including the modular monolith refactor, `@marketpulse/contracts`, multi-symbol EOD collector runner, VN30 breadth/movers analytics, ranked observed search, `react-router` v7 SPA with runtime `DEFAULT_MARKET_SOURCE`, multi-stage non-root Docker Compose stack, feature-flagged synthetic Gold Quotes (`/gold`), and link-only Market News (`/news`). Bounded local real-data acceptance is recorded in [REAL_DATA_CORE_AUDIT.md](docs/REAL_DATA_CORE_AUDIT.md). Per the [26/10/2026 scope amendment](docs/PRD.md), the entire **AI/ML price-forecast (P5)** scope is cancelled.
 
-MarketPulse VN is designed to bring Vietnamese equities, market indices, gold, foreign exchange, macro data, financial news and public events into one research experience. The central idea is to show market movement alongside relevant events while making data source and freshness visible. A nearby event is context, not proof of cause.
+MarketPulse VN brings Vietnamese equities, market indices, synthetic gold benchmarks, watchlists, and link-only financial news into one traceable research workflow. Every market figure carries explicit provenance (`source`, currency/unit, `Asia/Ho_Chi_Minh` timezone, `sourceAsOf` vs `collectedAt`, and `freshness`), and nearby news is presented strictly as context — never as causation or investment advice.
 
-## Why this project
+## Key Features & Routes
 
-Market information is spread across data providers and publications. MarketPulse VN explores a traceable path from provider payloads through normalization and time-series storage to a clear dashboard. It combines a practical MERN application with a small Python collector and background processing where those tools fit.
+| Route | Feature | Mode & Highlights |
+|---|---|---|
+| `/` | **Stock Search** | Default `fixture` (10 equities) or opt-in `?source=observed` (33 registered equities with `hasData` flag). Exact → prefix → substring/alias ranking (`hasData: true` first), exchange/`hasData` filters, and `localStorage`-safe recent searches (cap 5/source). |
+| `/stocks/:symbol` | **Stock Detail & Chart** | SVG daily closing-price chart preserving weekend/missing gaps, exact decimal OHLC strings, `Volume` (`shares`), exact `BigInt` `change`/`change%`, and `ObservedCollectionStatus` diagnostics on observed mode. |
+| `/market` | **VN-Index & VN30 Overview** | SVG VN-Index chart plus single-batch `/api/observed/assets/latest` snapshot: **VN30 basket breadth** (with mixed-date warning), **Top 5 Movers** (gainers/losers/volume via `BigInt`), and a WAI-ARIA multi-column sortable table. |
+| `/watchlists` | **Private Watchlists** | Authenticated per-user list (10 fixture ∪ 33 registry equities, max 10 symbols), observed summary strip, exact-`BigInt` client-side sorting, reload persistence, and empty-state CTA to `/market`. |
+| `/news` | **Link-Only Market News** | Synthetic Vietnamese market news feed (`GET /api/news`) strictly limited to metadata (`title`, `sourceName`, HTTPS `canonicalUrl`, `publishedAt`, `relatedSymbols`) — **zero full-text/body storage** — with accent-insensitive search and symbol/source filters. |
+| `/gold` | **Synthetic Gold Quotes** | Feature-flagged behind `GOLD_READS_ENABLED=false` (returns `404` when off). Unit toggle (`vnd_per_tael` / `vnd_per_chi`), `spread_inverted` warning, bounded 32-day history panel, and explicit `SYNTHETIC FIXTURE` labeling. |
+| `/account` | **Local Auth** | `scrypt` password hashing, SHA-256 session tokens with MongoDB TTL, per-route rate limiting, and tab-scoped session storage. |
 
-The reproducible demo uses ten synthetic equities plus VN-Index, with three daily observations per asset. FPT closes at 102,500 VND and VN-Index at 1,308 points as of 23/09/2026 15:00 UTC+7 in that fixture. These are demonstration values, not current market prices. A verified broader end-of-day/delayed dataset remains a separate source gate.
+## Technical Highlights
 
-## Project boundary
+- **Shared Contract Architecture:** `@marketpulse/contracts` (JSON Schema + Ajv, zero extra runtime dependencies) drives validation across the Express API, MongoDB validators (`toMongoJsonSchema`), Python collector, and React frontend from a single symbol registry.
+- **Durable, Idempotent Ingestion Pipeline:** Internal ingestion (`POST /internal/ingestion/deliveries`) writes outbox records to MongoDB, dispatches via Redis 7.4 / BullMQ, and reconciles revisions in a separate worker process with deterministic winning precedence, idempotent replay, and a 90-day partial TTL on terminal deliveries.
+- **Exact Numeric & Provenance Discipline:** Price deltas and mover rankings use exact decimal strings and `BigInt` arithmetic (no floating-point rounding drift). Returns are withheld whenever `adjustmentBasis` is `"unknown"` or `"not_applicable"`. Missing observations stay blank rather than interpolated.
+- **Resilient Startup & Non-Root Containers:** Multi-stage Dockerfiles run as non-root users (`api`/`worker` uid `1000`, `web` Nginx uid `101` serving runtime `/env-config.js`, `collector` uid `10001`). API separates strict `/health/ready` from fixture-surviving `/health/read-ready`, exposes `/health/capabilities`, and fails closed if `DEFAULT_MARKET_SOURCE=observed` without `OBSERVED_READS_ENABLED=true`.
+- **Automated Quality Gates:** ESLint (`--max-warnings=0`), TypeScript strict typecheck, **260** Node/TSX unit tests, Python contract & collector unit tests, Docker Compose build + Nginx runtime fail-closed smoke tests, A4 dependency recovery integration tests, and Playwright E2E coverage at both `1440px` desktop and `320px` mobile viewports.
 
-| Stage | Scope |
-|---|---|
-| Local core & opt-in observed | Reproducible fixture auth, search/detail/chart, VN-Index, and private watchlist; A1–A4 foundation ([PR #39](https://github.com/Son2110/Market-Pulse/pull/39)), local EOD foundation + bounded FPT/VNINDEX diagnostic sample, and opt-in `source=observed` across all four core web pages backed by the 34-symbol registry (33 equities + `VNINDEX`, search with `hasData`). `OBSERVED_READS_ENABLED` and `GOLD_READS_ENABLED` default to `false`. |
-| Gold & news status | P1.2–P1.4 gold contract/storage/read API remain synthetic API-only (no gold UI or live gold collector). P2.1 news research is closed as `RESEARCHED_WITH_BLOCKERS` and P2.2 remains unopened. |
-| Post-core & deferred | Real-source Vietnamese news and real SJC / 9999 ring gold remain post-core with separate source/rights gates. Optional nonforecast AI classification/summary is deferred and is not a core prerequisite. |
-| Cancelled · P5 | The entire AI/ML price-forecast / P5 scope (probability forecasts, training, backtests, and shadow forecasts) is cancelled per the 26/10/2026 scope amendment. |
+## 1-Minute Local Demo
 
-No live/intraday coverage is promised, and end-to-end real-market-data acceptance, live daily activation, and upstream purpose-specific rights remain open gates. The app makes no price or probability forecasts and provides no investment advice, buy/sell recommendations, or real-money trading. See the [current PRD](docs/PRD.md) and [current roadmap](docs/ROADMAP.md).
-
-## Run the local demo
-
-Install Docker Desktop with Compose v2, start its engine, and run from the cloned repository root. Host Node.js, Python, provider credentials and a seed account are not needed for this path. Docker must be able to download its images and build dependencies on the first run.
+Requires Docker Desktop (Compose v2). No host Node.js, Python, provider API keys, or seed credentials are needed.
 
 ```powershell
 docker compose --env-file .env.example up --build --detach --wait
 ```
 
-Open [the local app](http://127.0.0.1:5173). Five services should be healthy (`docker compose --env-file .env.example ps`); [API readiness](http://127.0.0.1:3001/health/ready) returns `ready`. The committed example selects fixture defaults, empty ingestion secret and observed reads off. Existing shell variables override the env file; clear any inherited `INGESTION_SECRET`, `OBSERVED_READS_ENABLED` or port overrides when reproducing these defaults. If ports are occupied, use the [local guide's port settings](docs/LOCAL_DEVELOPMENT.md#ports-and-existing-local-settings).
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Verify all 5 services are healthy with `docker compose --env-file .env.example ps` and [API readiness](http://127.0.0.1:3001/health/ready) returns `ready`.
 
-Five-minute tour:
+Quick walkthrough:
 
-1. Search **FPT**, select the company and open **Xem chi tiết & biểu đồ ngày**. Inspect the three-point closing-price chart, OHLCV table, VND, UTC+7 and fixture/unknown freshness labels.
-2. Open **Tổng quan** for VN-Index: 1,308 index points, currency not applicable, with its own source/as-of labels.
-3. Open **Tài khoản → Đăng ký**. Choose your own local demo email/password (15–128 characters) and confirm the password. There are no bundled credentials; later visits use **Đăng nhập**.
-4. Open **Theo dõi**, name your one private list, search FPT and select **Thêm FPT**. Reload to see the saved list and fixture price.
-5. Log out through **Tài khoản**, then log in again to confirm the private list returns. Stop with `docker compose --env-file .env.example stop`; the startup command above resumes the same volumes. Keep the same project and ports. Account/list records survive restart; tab sessions expire after eight hours and closing the tab removes its local session handle.
+1. **Search & Detail:** Search **FPT** on `/` and open **Xem chi tiết & biểu đồ ngày** to inspect the closing-price chart, OHLCV table, `VND`, `UTC+7`, and synthetic/freshness badges.
+2. **Market Overview:** Open **Tổng quan** (`/market`) for VN-Index (`1,308` fixture points, currency not applicable).
+3. **Link-Only News:** Open **Tin tức** (`/news`) to filter synthetic headlines by keyword, source, or symbol pill — articles store metadata and external links only.
+4. **Account & Watchlist:** Register any local demo email/password (15–128 chars) on **Tài khoản**, create a list on **Theo dõi**, add **FPT**, and reload to confirm MongoDB persistence.
+5. **Stop cleanly:** `docker compose --env-file .env.example stop` (preserves MongoDB/Redis volumes; avoid `down --volumes` for routine restarts).
 
-The five-minute tour starts after the stack is ready; first build/download time depends on the machine and network. `down --volumes` removes account/watchlist storage, so it is not a routine restart command. [Full startup, recovery and optional observed-data prerequisites](docs/LOCAL_DEVELOPMENT.md) and [Gate 5 limits](docs/GATE_5_REVIEW.md) are available for review.
+### Optional Modes (Local Only)
+
+- **Synthetic Gold UI:** set `GOLD_READS_ENABLED=true` in a local ignored `.env` (defaults to `false`; returns `404` when disabled).
+- **Observed Data Mode:** set `OBSERVED_READS_ENABLED=true` and `DEFAULT_MARKET_SOURCE=observed` (requires valid `INGESTION_SECRET`). A fresh clone contains no stored observed data; see [LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md).
+- **Opt-In Single-Date EOD Profile (`scheduler`):** `compose.yaml` defines a default-off, `restart: "no"` `scheduler` profile running `collector.eod_cli` with `--enable-eod`, `--delay-seconds`, `--continue-on-symbol-error`, and `--lock-file /tmp/marketpulse-eod.lock`. It never starts automatically, fails closed without `EOD_TARGET_DATE`, and requires a collector runtime with optional `vnstock` installed (not bundled in the default image).
+
+```powershell
+# Example manual invocation in Local Personal Mode (never enabled on default stack or CI)
+$env:EOD_TARGET_DATE="2026-12-24"
+docker compose --profile scheduler run --rm scheduler
+```
 
 ## Architecture
 
-The implemented baseline uses one Node codebase with separate API and worker
-processes. Dashed nodes are future features. The dated [architecture decision](docs/SYSTEM_ARCHITECTURE.md)
-separates current behavior from proposed module, rights and recovery boundaries.
-
-~~~mermaid
+```mermaid
 flowchart LR
-  Web["React + Vite"] --> API["Express API<br/>fixture and opt-in stored reads"]
-  Fixture["Packaged synthetic market fixture"] --> API
-  API --> Mongo["MongoDB<br/>outbox, revisions, projections, accounts"]
-  API --> Redis["Redis / BullMQ<br/>job transport"]
-  Collector["Python collector<br/>explicit fixture / opt-in KBS"] -->|authenticated ingestion| API
-  Redis --> Worker["Node worker<br/>same API codebase / image"]
-  Worker -->|persist and reconcile outbox| Mongo
-  Future["News / AI / events<br/>future gated phases"] -.-> API
-~~~
+  Web["React 19 + react-router v7<br/>Nginx (uid 101) + /env-config.js"] --> API["Express API (uid 1000)<br/>6 domain barrels + feature flags"]
+  Fixture["Packaged synthetic fixtures<br/>market + link-only news"] --> API
+  API --> Mongo["MongoDB 8.0<br/>outbox, revisions, watchlists, auth, gold"]
+  API --> Redis["Redis 7.4 / BullMQ<br/>job transport"]
+  Collector["Python 3.12 collector (uid 10001)<br/>fixture CLI / opt-in eod_cli"] -->|authenticated ingestion| API
+  Redis --> Worker["Node worker (uid 1000)<br/>reconcile outbox & revisions"]
+  Worker --> Mongo
+```
 
-Ingestion retains normalized deliveries separately from family records in ordinary
-MongoDB collections, with durable acceptance, idempotent replay and worker
-reconciliation. There is no implemented market cache or time-series projection.
-The merged A1–A4 foundation ([PR #39](https://github.com/Son2110/Market-Pulse/pull/39)) separates strict `/health/ready` from fixture read routing
-`/health/read-ready` and lets API startup tolerate Redis loss after Mongo/index/fixture
-initialization; see [the A4 implementation report](docs/A4_IMPLEMENTATION_REPORT.md) for
-verification checks and limits. Market values retain provider,
-currency/units, timezone, as-of and freshness; missing observations remain missing.
-Future event pages describe **associated market movement**, never causation.
+Read the active architecture and schema references in [docs/srs/ARCHITECTURE.md](docs/srs/ARCHITECTURE.md), [docs/srs/DATABASE.md](docs/srs/DATABASE.md), and [docs/srs/API_CONTRACTS.md](docs/srs/API_CONTRACTS.md).
 
-## Repository guide
+## Data Ethics, Compliance & Scope Boundaries
+
+MarketPulse VN explicitly separates **public portfolio demonstration** from **private local experimentation** so the codebase stays technically authentic without claiming unlicensed data rights:
+
+| Boundary | Public / Portfolio Demo Mode (Default) | Opt-In Local Personal Mode | Still Closed (Requires Commercial Rights) |
+|---|---|---|---|
+| **Market Data (Equities / VN-Index)** | Packaged synthetic `fixture` (`10` equities + `VNINDEX`), clearly labeled not market data. | `DEFAULT_MARKET_SOURCE=observed` + manual single-date `collector.eod_cli` run (`FPT`, `VNINDEX`, VN30 registry). | Public redisplay of HOSE/HNX data or automated daily cron (client libraries like `vnstock` do not confer exchange redistribution rights; commercial HOSE/HNX data feed licensing is required). |
+| **Gold Quotes (`/gold`)** | Disabled by default (`GOLD_READS_ENABLED=false` → `404`); synthetic fixture only when toggled on. | Local synthetic contract & API testing. | Live SJC/PNJ automated collector (`P1.3B`) and public redistribution without vendor agreements. |
+| **Market News (`/news`)** | **Link-only** synthetic catalog: headline, source attribution, timestamp, related symbols, and HTTPS link — zero full-text/body storage (aligned with Vietnam IP Law Articles 15 & 25 principles). | Same strict link-only metadata contract. | Full-text scraping, body storage, or RSS redistribution without publisher content licensing (`P2.2`). |
+| **AI / Forecasts** | **Cancelled (P5)** — no price/probability predictions, training, backtests, or buy/sell recommendations. | Same. | Non-forecast classification/summary remains optional and deferred. |
+
+## Repository Guide
 
 | Document | What it covers |
 |---|---|
-| [Active SRS index](docs/srs/INDEX.md) | Active Source of Truth navigation across SRS, operational guides, and historical archives. |
-| [Database specification](docs/srs/DATABASE.md) | All 13 MongoDB 8.0 collections, `_id`/indexes/validators, Redis role, and Phase 2 data decisions. |
-| [API contracts](docs/srs/API_CONTRACTS.md) | Canonical endpoint reference, feature flags, cache headers, and error codes. |
-| [Product requirements](docs/PRD.md) | Vietnamese scope, all FR-01–FR-18 statuses, acceptance boundaries and explicit omissions. |
-| [Market-data contract](docs/DATA_CONTRACT.md) | Versioned canonical schema, synthetic fixture semantics, units, provenance and offline checks. |
-| [Current roadmap](docs/ROADMAP.md) | Real-market-data core plan (26/10/2026 amendment), merged A1–A4 foundation, cancelled P5, post-core gold/news gates and preserved history. |
-| [System architecture](docs/SYSTEM_ARCHITECTURE.md) | Implemented baseline, modular-monolith decision, proposed boundaries, dependencies and rollback. |
-| [Provider research](docs/PROVIDER_RESEARCH.md) | MP-01 comparison and limited probe, owner’s Vnstock direction, unresolved live-source gate and MP-02 fixture decision. |
-| [Vnstock adapter](docs/VNSTOCK_ADAPTER.md) | Optional local KBS candle adapter, v2 contract, bounded runtime evidence and next ingestion boundary. |
-| [Gate 5 review](docs/GATE_5_REVIEW.md) | Exact baseline CI, fresh isolated startup, browser flow, restart persistence and remaining limits. |
-| [Codex workflow](docs/CODEX_WORKFLOW.md) | Sequential planning, bounded implementation handoffs and independent review. |
-| [Skills by FR](docs/SKILLS_BY_FR.md) | Installed local skills, guarded use, and optional future skills by requirement. |
-| [CI/CD and documentation portal](docs/CI_CD.md) | Documentation checks, Pages deployment, and application lint, build, Compose and integration CI. |
-| [Local development](docs/LOCAL_DEVELOPMENT.md) | Compose startup, host mode, fixture collector and local check commands. |
-| [GitHub setup](docs/GITHUB_SETUP.md) | Repository checks, Pages setup and branch-protection guidance. |
-| [Original project brief](MarketPulse_VN_Project_Documentation.md) | Full Vietnamese source requirements, preserved as supplied. |
+| [Active SRS index](docs/srs/INDEX.md) | Source-of-truth navigation across active specs, guides, and archives. |
+| [Active PRD](docs/srs/PRD.md) | Current scope (26/10/2026 amendment), FR-01–FR-18 statuses, and honesty rules. |
+| [System Architecture](docs/srs/ARCHITECTURE.md) | Modular monolith layout, domain barrels, A4 failure matrix, and ADRs. |
+| [Database Specification](docs/srs/DATABASE.md) | MongoDB 8.0 collections, `_id`/indexes/validators, TTL, and Redis role. |
+| [API Contracts](docs/srs/API_CONTRACTS.md) | Canonical endpoints, feature flags, cache headers, and error codes. |
+| [Active Roadmap](docs/srs/ROADMAP.md) | Phases 1–7 delivery record and remaining external legal/data gates. |
+| [Real-Data Core Audit](docs/REAL_DATA_CORE_AUDIT.md) | Bounded local real-data acceptance metadata (27/12/2026) and prior audits. |
+| [Local Development](docs/LOCAL_DEVELOPMENT.md) | Compose startup, host mode, env overrides, and collector usage. |
+| [Data Contract](docs/DATA_CONTRACT.md) | Canonical v1/v2 schemas, provenance invariants, and offline validators. |
+| [CI/CD & Docs Portal](docs/CI_CD.md) | GitHub Actions checks, runtime Nginx smoke tests, and Pages build. |
+| [Original Project Brief](MarketPulse_VN_Project_Documentation.md) | Full Vietnamese source requirements, preserved unchanged. |
 
-The brief is the product context; the PRD and roadmap define the smaller demo boundary. See [the GitHub repository](https://github.com/Son2110/Market-Pulse).
-
-## Data research
-
-- [Vnstock](https://vnstocks.com/docs/vnstock) is the connector/integration direction selected on 2026-09-26. The optional KBS adapter, local EOD foundation, isolated revision/replay storage, bounded FPT/VNINDEX diagnostic sample, and opt-in `source=observed` views across all four core web pages (backed by the 34-symbol registry: 33 equities plus `VNINDEX`, search with `hasData`) have bounded local/synthetic verification. Observed equity detail also shows a collection-status card; receipt success does not prove freshness. End-to-end real-market-data acceptance, live daily activation, broader collected coverage, source as-of, freshness, equity adjustment, and upstream purpose-specific rights remain open gates.
-- [SSI FastConnect](https://developers.ssi.com.vn/docs/getting-started/overview) is historical MP-01 comparison evidence and a rejected project alternative: the owner considers its registration impractical for this project. It is not a current integration option or a universal technical/legal conclusion.
-- [GDELT DOC API](https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/) is a candidate for later news research; the project does not promise a particular archive or Vietnam coverage.
-- MongoDB’s [time-series limitations](https://www.mongodb.com/docs/manual/core/timeseries/timeseries-limitations/) inform the replay and uniqueness design.
-
-The canonical market-data schema, public fixture-backed history route at `/api/assets/:symbol/history`, and synthetic-only fixture are described in the [data contract](docs/DATA_CONTRACT.md). The API also offers `/health/live`, `/health/ready` and the local auth routes described in the [local development guide](docs/LOCAL_DEVELOPMENT.md); the web root is the existing Vietnamese stock-search page. Frontend pages are created or adjusted using the existing app design, one page at a time, under the [Codex workflow](docs/CODEX_WORKFLOW.md). Run the local checks with:
+## Verification Commands
 
 ```sh
+# Python schema, fixture, and collector checks
 python -m pip install -r requirements-dev.txt
 python scripts/validate_market_data.py
+python scripts/check_docs.py
 python -m unittest discover -s tests -v
 python -m unittest discover -s services/collector/tests -v
+
+# Node.js / TypeScript checks
 npm ci
 npm run lint
 npm run typecheck
 npm run test:unit
 npm run build
+
+# Docker Compose validation (default & opt-in scheduler profile)
+docker compose config -q
+docker compose --profile scheduler config -q
 ```
 
-## Hosting direction
+## Responsible Use & License
 
-Development is local-first. Production is a later milestone with Vercel for the frontend, Render for API/background worker and scheduled collector services, and MongoDB Atlas for storage. A Redis-compatible queue service, network access, service limits, backup/restore and cost still require validation before provisioning. GitHub Pages is reserved for the documentation portal and is separate from the application frontend.
-
-## Responsible use
-
-MarketPulse VN is a portfolio and research project. It is not an investment adviser or broker. Data may be delayed, incomplete or subject to provider terms. Every future market view should show its source and as-of time; a visual relationship between an event and a price change does not establish causation.
+MarketPulse VN is a portfolio and engineering research project. It is **not** an investment adviser, broker, or live trading feed. Data shown in default mode is synthetic demonstration data; default `/news` links use RFC 2606 `.invalid` placeholder URLs rather than live third-party articles. Market association is never presented as causation.
 
 No open-source license has been selected yet.
