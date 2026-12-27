@@ -66,6 +66,9 @@ jobs:
           docker compose config --quiet
           docker compose -f compose.a4-test.yaml config --quiet
           docker compose --profile collector build
+          docker run --rm -e DEFAULT_MARKET_SOURCE=observed --entrypoint /bin/sh marketpulse-web:latest -c '/docker-entrypoint.d/40-marketpulse-env.sh && grep -Fxq "window.__MP_DEFAULT_MARKET_SOURCE__ = \"observed\";" /tmp/env-config.js'
+          if docker run --rm -e DEFAULT_MARKET_SOURCE= --entrypoint /bin/sh marketpulse-web:latest -c '/docker-entrypoint.d/40-marketpulse-env.sh'; then echo "Expected empty DEFAULT_MARKET_SOURCE to fail closed" >&2; exit 1; fi
+          if docker run --rm -e DEFAULT_MARKET_SOURCE=invalid --entrypoint /bin/sh marketpulse-web:latest -c '/docker-entrypoint.d/40-marketpulse-env.sh'; then echo "Expected invalid DEFAULT_MARKET_SOURCE to fail closed" >&2; exit 1; fi
       - name: Start local stack and wait for healthy services
         run: docker compose up --build --detach --wait
       - name: Smoke test loopback application ports
@@ -104,6 +107,22 @@ jobs:
             throw new Error("Smoke test failed for fixture daily history");
           }
           console.log("OK fixture daily history");
+          const envConfigResponse = await fetch("http://127.0.0.1:5173/env-config.js");
+          const envConfigBody = await envConfigResponse.text();
+          if (!envConfigResponse.ok
+            || envConfigResponse.headers.get("cache-control") !== "no-store"
+            || envConfigBody.trim() !== 'window.__MP_DEFAULT_MARKET_SOURCE__ = "fixture";') {
+            throw new Error("Smoke test failed for runtime /env-config.js");
+          }
+          console.log("OK runtime /env-config.js");
+          const capabilitiesResponse = await fetch("http://127.0.0.1:3001/health/capabilities");
+          const capabilities = await capabilitiesResponse.json();
+          if (!capabilitiesResponse.ok
+            || capabilitiesResponse.headers.get("cache-control") !== "no-store"
+            || capabilities.defaultMarketSource !== "fixture") {
+            throw new Error("Smoke test failed for /health/capabilities defaultMarketSource");
+          }
+          console.log("OK /health/capabilities defaultMarketSource");
           const searchResponse = await fetch("http://127.0.0.1:3001/api/assets/search?q=Vietcombank");
           const search = await searchResponse.json();
           if (!searchResponse.ok
