@@ -106,6 +106,34 @@ services:
       INGESTION_ENDPOINT: http://api:3001/internal/ingestion/deliveries
       INGESTION_SECRET: ${INGESTION_SECRET:-}
 
+  # Opt-in single-date EOD runner for Local Personal Mode only; never starts by default.
+  # Requires EOD_TARGET_DATE, INGESTION_SECRET, and optional vnstock; mount a uid-10001-writable dir for cross-container locks.
+  scheduler:
+    profiles: ["scheduler"]
+    build:
+      context: .
+      dockerfile: services/collector/Dockerfile
+    entrypoint: ["python", "-m", "collector.eod_cli"]
+    command:
+      - "--enable-eod"
+      - "--target-date"
+      - "${EOD_TARGET_DATE:-}"
+      - "--basket"
+      - "${EOD_BASKET:-core}"
+      - "--delay-seconds"
+      - "${EOD_DELAY_SECONDS:-2}"
+      - "--continue-on-symbol-error"
+      - "--lock-file"
+      - "/tmp/marketpulse-eod.lock"
+      - "--submit"
+    environment:
+      INGESTION_ENDPOINT: http://api:3001/internal/ingestion/deliveries
+      INGESTION_SECRET: ${INGESTION_SECRET:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: "no"
+
 volumes:
   mongo-data:
   redis-data:
