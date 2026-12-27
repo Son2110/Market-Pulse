@@ -1,0 +1,433 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MarketPulse VN API",
+    "version": "1.0.0",
+    "description": "REST API for MarketPulse VN (modular monolith). Default mode serves packaged synthetic fixture data and link-only news metadata; observed and synthetic gold routes are feature-flagged (`OBSERVED_READS_ENABLED`, `GOLD_READS_ENABLED`). Every registered API endpoint sets `Cache-Control: no-store` and echoes `X-Request-Id`."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3001",
+      "description": "Local Express API server"
+    }
+  ],
+  "tags": [
+    { "name": "Health & Observability" },
+    { "name": "Authentication" },
+    { "name": "Watchlists" },
+    { "name": "Fixture Market" },
+    { "name": "Observed Market" },
+    { "name": "Gold (Synthetic)" },
+    { "name": "News (Link-Only)" },
+    { "name": "Internal Ingestion" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "User session token returned by /api/auth/register or /api/auth/login."
+      },
+      "ingestionSecret": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "64-character hex INGESTION_SECRET for internal collector submissions."
+      }
+    },
+    "headers": {
+      "X-Request-Id": {
+        "description": "Correlation ID echoed from safe incoming header or generated UUID.",
+        "schema": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" }
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": { "type": "string" }
+        }
+      },
+      "HealthStatus": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["alive", "ready", "not_ready", "unavailable"] }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/health/live": {
+      "get": {
+        "tags": ["Health & Observability"],
+        "summary": "Process liveness probe (independent of MongoDB/Redis).",
+        "responses": {
+          "200": {
+            "description": "Process is alive.",
+            "headers": { "X-Request-Id": { "$ref": "#/components/headers/X-Request-Id" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HealthStatus" } } }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": ["Health & Observability"],
+        "summary": "Full readiness probe (MongoDB + Redis + initialization).",
+        "responses": {
+          "200": { "description": "All required dependencies are ready." },
+          "503": { "description": "One or more dependencies are unavailable." }
+        }
+      }
+    },
+    "/health/read-ready": {
+      "get": {
+        "tags": ["Health & Observability"],
+        "summary": "Fixture read readiness (survives MongoDB/Redis loss after startup).",
+        "responses": {
+          "200": { "description": "Fixture reads are ready." },
+          "503": { "description": "Fixture reads are not ready." }
+        }
+      }
+    },
+    "/health/ready/fixture": {
+      "get": {
+        "tags": ["Health & Observability"],
+        "summary": "Alias of /health/read-ready for fixture readiness.",
+        "responses": {
+          "200": { "description": "Fixture reads are ready." },
+          "503": { "description": "Fixture reads are not ready." }
+        }
+      }
+    },
+    "/health/ready/mongo": {
+      "get": {
+        "tags": ["Health & Observability"],
+        "summary": "MongoDB capability readiness (auth, watchlists, observed/gold reads).",
+        "responses": {
+          "200": { "description": "MongoDB capability is ready." },
+          "503": { "description": "MongoDB capability is unavailable." }
+        }
+      }
+    },
+    "/health/ready/ingestion": {
+      "get": {
+        "tags": ["Health & Observability"],
+        "summary": "Ingestion capability readiness (MongoDB + INGESTION_SECRET).",
+        "responses": {
+          "200": { "description": "Ingestion acceptance is ready." },
+          "503": { "description": "Ingestion acceptance is disabled or unavailable." }
+        }
+      }
+    },
+    "/health/capabilities": {
+      "get": {
+        "tags": ["Health & Observability"],
+        "summary": "Dependency capability snapshot, defaultMarketSource, and feature flags.",
+        "responses": {
+          "200": { "description": "Capability snapshot returned." },
+          "503": { "description": "Snapshot reader unavailable." }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "tags": ["Health & Observability"],
+        "summary": "Prometheus text exposition metrics (counters, latency sums, uptime, dependency readiness).",
+        "responses": {
+          "200": {
+            "description": "Prometheus metrics payload.",
+            "content": { "text/plain": { "schema": { "type": "string" } } }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Register a local demo account and issue a session token.",
+        "responses": {
+          "201": { "description": "Account created and session issued." },
+          "400": { "description": "Invalid request payload." },
+          "409": { "description": "Email already registered." },
+          "429": { "description": "Rate limited." }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Authenticate email/password and issue a session token.",
+        "responses": {
+          "200": { "description": "Authenticated." },
+          "401": { "description": "Invalid credentials." },
+          "429": { "description": "Rate limited." }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": ["Authentication"],
+        "summary": "Return the authenticated user profile.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Current user." },
+          "401": { "description": "Unauthorized." }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Revoke the active bearer session.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "204": { "description": "Session revoked." },
+          "401": { "description": "Unauthorized." }
+        }
+      }
+    },
+    "/api/watchlists": {
+      "get": {
+        "tags": ["Watchlists"],
+        "summary": "Get the authenticated user's private watchlist.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Watchlist list (0 or 1 item)." },
+          "401": { "description": "Unauthorized." }
+        }
+      },
+      "post": {
+        "tags": ["Watchlists"],
+        "summary": "Create the user's single private watchlist.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Watchlist created." },
+          "409": { "description": "Watchlist already exists." }
+        }
+      }
+    },
+    "/api/watchlists/{id}": {
+      "patch": {
+        "tags": ["Watchlists"],
+        "summary": "Rename the user's watchlist.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Watchlist renamed." },
+          "404": { "description": "Watchlist not found." }
+        }
+      },
+      "delete": {
+        "tags": ["Watchlists"],
+        "summary": "Delete the user's watchlist.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "204": { "description": "Watchlist deleted." },
+          "404": { "description": "Watchlist not found." }
+        }
+      }
+    },
+    "/api/watchlists/{id}/symbols/{symbol}": {
+      "put": {
+        "tags": ["Watchlists"],
+        "summary": "Add an equity symbol (10 fixture ∪ 33 registry equities, max 10 symbols).",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "symbol", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Symbol added." },
+          "409": { "description": "Watchlist is full." }
+        }
+      },
+      "delete": {
+        "tags": ["Watchlists"],
+        "summary": "Remove a symbol from the watchlist.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "symbol", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Symbol removed." },
+          "404": { "description": "Watchlist not found." }
+        }
+      }
+    },
+    "/api/assets/search": {
+      "get": {
+        "tags": ["Fixture Market"],
+        "summary": "Search the 10 synthetic fixture equities.",
+        "parameters": [{ "name": "q", "in": "query", "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Matching synthetic equities." },
+          "400": { "description": "Invalid query." }
+        }
+      }
+    },
+    "/api/assets/{symbol}/history": {
+      "get": {
+        "tags": ["Fixture Market"],
+        "summary": "Get daily synthetic history for a fixture equity or VNINDEX.",
+        "parameters": [
+          { "name": "symbol", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "interval", "in": "query", "schema": { "type": "string", "enum": ["1d"] } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": { "description": "Fixture daily history." },
+          "404": { "description": "Asset not found." }
+        }
+      }
+    },
+    "/api/observed/assets/search": {
+      "get": {
+        "tags": ["Observed Market"],
+        "summary": "Search 33 registered equities with hasData flags (requires OBSERVED_READS_ENABLED=true).",
+        "parameters": [{ "name": "q", "in": "query", "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Ranked search results with hasData." },
+          "404": { "description": "Observed reads disabled." },
+          "503": { "description": "Observed storage unavailable." }
+        }
+      }
+    },
+    "/api/observed/assets/latest": {
+      "get": {
+        "tags": ["Observed Market"],
+        "summary": "Batch latest candles + previousCandle for 1–33 registered equity symbols.",
+        "parameters": [{ "name": "symbols", "in": "query", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Batch latest snapshots." },
+          "400": { "description": "Invalid symbols query." },
+          "404": { "description": "Observed reads disabled." }
+        }
+      }
+    },
+    "/api/observed/assets/{symbol}/latest-window": {
+      "get": {
+        "tags": ["Observed Market"],
+        "summary": "Discover the 30-day calendar window ending at the latest stored tradingDate.",
+        "parameters": [{ "name": "symbol", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "Latest window metadata." },
+          "404": { "description": "Asset not stored or observed reads disabled." }
+        }
+      }
+    },
+    "/api/observed/assets/{symbol}/history": {
+      "get": {
+        "tags": ["Observed Market"],
+        "summary": "Get stored KBS daily candles (max 32 calendar days).",
+        "parameters": [
+          { "name": "symbol", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": { "description": "Stored observed candles." },
+          "400": { "description": "Invalid date range or symbol." },
+          "404": { "description": "Observed reads disabled." }
+        }
+      }
+    },
+    "/api/observed/assets/{symbol}/collection-status": {
+      "get": {
+        "tags": ["Observed Market"],
+        "summary": "Non-atomic collection delivery status counts for a symbol/date window.",
+        "parameters": [
+          { "name": "symbol", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": { "description": "Collection status summary." },
+          "404": { "description": "Observed reads disabled." }
+        }
+      }
+    },
+    "/api/gold/quotes/latest": {
+      "get": {
+        "tags": ["Gold (Synthetic)"],
+        "summary": "Latest synthetic gold quote snapshots (requires GOLD_READS_ENABLED=true).",
+        "parameters": [
+          { "name": "provider", "in": "query", "schema": { "type": "string" } },
+          { "name": "product", "in": "query", "schema": { "type": "string" } },
+          { "name": "region", "in": "query", "schema": { "type": "string" } },
+          { "name": "unit", "in": "query", "schema": { "type": "string", "enum": ["vnd_per_tael", "vnd_per_chi"] } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 500, "default": 100 } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1 } }
+        ],
+        "responses": {
+          "200": { "description": "Latest synthetic gold quotes." },
+          "404": { "description": "Gold reads disabled (returns 404)." }
+        }
+      }
+    },
+    "/api/gold/quotes/history": {
+      "get": {
+        "tags": ["Gold (Synthetic)"],
+        "summary": "Synthetic gold quote history (max 32 calendar days; requires GOLD_READS_ENABLED=true).",
+        "parameters": [
+          { "name": "provider", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "from", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } },
+          { "name": "product", "in": "query", "required": true, "schema": { "type": "string" } },
+          { "name": "region", "in": "query", "schema": { "type": "string" } },
+          { "name": "unit", "in": "query", "schema": { "type": "string", "enum": ["vnd_per_tael", "vnd_per_chi"] } }
+        ],
+        "responses": {
+          "200": { "description": "Synthetic gold history." },
+          "404": { "description": "Gold reads disabled." }
+        }
+      }
+    },
+    "/api/news": {
+      "get": {
+        "tags": ["News (Link-Only)"],
+        "summary": "Filterable link-only Vietnamese market news metadata (never stores article body/fullText).",
+        "parameters": [
+          { "name": "symbol", "in": "query", "schema": { "type": "string" } },
+          { "name": "source", "in": "query", "schema": { "type": "string" } },
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 50 } }
+        ],
+        "responses": {
+          "200": { "description": "Link-only news catalog entries with metadata." },
+          "400": { "description": "Invalid query parameter." }
+        }
+      }
+    },
+    "/internal/ingestion/deliveries": {
+      "post": {
+        "tags": ["Internal Ingestion"],
+        "summary": "Submit a contract-validated delivery (v1 fixture, v2 observed, or gold-quotes-v1).",
+        "security": [{ "ingestionSecret": [] }],
+        "responses": {
+          "202": { "description": "Delivery accepted into outbox and queued." },
+          "401": { "description": "Unauthorized." },
+          "409": { "description": "Delivery identity conflict." },
+          "503": { "description": "Ingestion disabled or unavailable." }
+        }
+      }
+    },
+    "/internal/ingestion/deliveries/{id}": {
+      "get": {
+        "tags": ["Internal Ingestion"],
+        "summary": "Retrieve ingestion receipt status for a deliveryId.",
+        "security": [{ "ingestionSecret": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,100}$" } }],
+        "responses": {
+          "200": { "description": "Receipt returned." },
+          "401": { "description": "Unauthorized." },
+          "404": { "description": "Delivery not found." }
+        }
+      }
+    }
+  }
+}

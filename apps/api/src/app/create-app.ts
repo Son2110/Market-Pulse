@@ -1,10 +1,12 @@
 import express, { type ErrorRequestHandler, type Express, type RequestHandler, type Router } from "express";
 import { isMongoDependencyError } from "../platform/dependencies/dependency-status.js";
 import { createHealthRouter, type HealthChecks, type HealthRouterOptions } from "./health-router.js";
+import { createObservability, type AccessLogEntry } from "./observability.js";
 
-export type { HealthChecks };
+export type { AccessLogEntry, HealthChecks };
 
 export interface HealthOptions extends HealthRouterOptions {
+  accessLog?: (entry: AccessLogEntry) => void;
   beforeMongoRoute?: () => Promise<void>;
   onMongoDependencyError?: () => void;
   authRouter?: Router;
@@ -39,9 +41,17 @@ export function createApp({
   observedSearchRouter,
   goldReadRouter,
   newsRouter,
+  accessLog,
 }: HealthOptions): Express {
   const app = express();
   app.disable("x-powered-by");
+
+  const observability = createObservability({
+    accessLog,
+    capabilitySnapshot,
+  });
+  app.use(observability.middleware);
+  app.use(observability.metricsRouter);
 
   app.use(createHealthRouter({
     checks,

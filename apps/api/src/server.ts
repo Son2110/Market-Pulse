@@ -60,6 +60,9 @@ const server = createServer(
   createApp({
     checks: stores.checks,
     timeoutMs: config.dependencyTimeoutMs,
+    accessLog: process.env.ACCESS_LOG_ENABLED === "false"
+      ? undefined
+      : (entry) => console.info(JSON.stringify(entry)),
     capabilitySnapshot: async () => {
       const [mongoReady, redisReady] = await Promise.all([stores.checks.mongo(), stores.checks.redis()]);
       return capabilitySnapshot({
