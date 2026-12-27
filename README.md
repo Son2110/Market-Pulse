@@ -48,8 +48,8 @@ Captured locally with Playwright against the synthetic `fixture` demo stack (no 
 - **Shared Contract Architecture:** `@marketpulse/contracts` (JSON Schema + Ajv, zero extra runtime dependencies) drives validation across the Express API, MongoDB validators (`toMongoJsonSchema`), Python collector, and React frontend from a single symbol registry.
 - **Durable, Idempotent Ingestion Pipeline:** Internal ingestion (`POST /internal/ingestion/deliveries`) writes outbox records to MongoDB, dispatches via Redis 7.4 / BullMQ, and reconciles revisions in a separate worker process with deterministic winning precedence, idempotent replay, and a 90-day partial TTL on terminal deliveries.
 - **Exact Numeric & Provenance Discipline:** Price deltas and mover rankings use exact decimal strings and `BigInt` arithmetic (no floating-point rounding drift). Returns are withheld whenever `adjustmentBasis` is `"unknown"` or `"not_applicable"`. Missing observations stay blank rather than interpolated.
-- **Resilient Startup & Non-Root Containers:** Multi-stage Dockerfiles run as non-root users (`api`/`worker` uid `1000`, `web` Nginx uid `101` serving runtime `/env-config.js`, `collector` uid `10001`). API separates strict `/health/ready` from fixture-surviving `/health/read-ready`, exposes `/health/capabilities`, and fails closed if `DEFAULT_MARKET_SOURCE=observed` without `OBSERVED_READS_ENABLED=true`.
-- **Automated Quality Gates:** ESLint (`--max-warnings=0`), TypeScript strict typecheck, **260** Node/TSX unit tests, Python contract & collector unit tests, Docker Compose build + Nginx runtime fail-closed smoke tests, A4 dependency recovery integration tests, and Playwright E2E coverage at both `1440px` desktop and `320px` mobile viewports.
+- **Resilient Startup, Observability & Non-Root Containers:** Multi-stage Dockerfiles run as non-root users (`api`/`worker` uid `1000`, `web` Nginx uid `101` serving runtime `/env-config.js`, `collector` uid `10001`). API adds `X-Request-Id` correlation, redacted structured JSON access logs, zero-dependency Prometheus `/metrics`, strict `/health/ready` vs fixture-surviving `/health/read-ready`, `/health/capabilities`, and fail-closed `DEFAULT_MARKET_SOURCE=observed` checks.
+- **Automated Quality Gates:** ESLint (`--max-warnings=0`), TypeScript strict typecheck, **264** Node/TSX unit tests, Python contract, collector & OpenAPI checks, Docker Compose build + Nginx runtime fail-closed smoke tests, A4 dependency recovery integration tests, and Playwright E2E coverage at both `1440px` desktop and `320px` mobile viewports.
 
 ## 1-Minute Local Demo
 
@@ -116,6 +116,7 @@ MarketPulse VN explicitly separates **public portfolio demonstration** from **pr
 | [System Architecture](docs/srs/ARCHITECTURE.md) | Modular monolith layout, domain barrels, A4 failure matrix, and ADRs. |
 | [Database Specification](docs/srs/DATABASE.md) | MongoDB 8.0 collections, `_id`/indexes/validators, TTL, and Redis role. |
 | [API Contracts](docs/srs/API_CONTRACTS.md) | Canonical endpoints, feature flags, cache headers, and error codes. |
+| [OpenAPI 3.1 Specification](docs/openapi.json) | Machine-readable API contract covering all health, metrics, auth, market, gold, news, and ingestion endpoints. |
 | [Active Roadmap](docs/srs/ROADMAP.md) | Phases 1–7 delivery record and remaining external legal/data gates. |
 | [Real-Data Core Audit](docs/REAL_DATA_CORE_AUDIT.md) | Bounded local real-data acceptance metadata (27/12/2026) and prior audits. |
 | [Local Development](docs/LOCAL_DEVELOPMENT.md) | Compose startup, host mode, env overrides, and collector usage. |
