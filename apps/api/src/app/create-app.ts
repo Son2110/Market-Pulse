@@ -15,6 +15,7 @@ export interface HealthOptions extends HealthRouterOptions {
   observedHistoryRouter?: Router;
   observedSearchRouter?: Router;
   goldReadRouter?: Router;
+  newsRouter?: Router;
 }
 
 /** Composes the Express HTTP application with health probes, domain routers, and sanitized error handling. */
@@ -37,6 +38,7 @@ export function createApp({
   observedHistoryRouter,
   observedSearchRouter,
   goldReadRouter,
+  newsRouter,
 }: HealthOptions): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -76,6 +78,7 @@ export function createApp({
     next();
   });
   if (goldReadRouter) app.use("/api/gold/quotes", goldReadRouter);
+  if (newsRouter) app.use("/api/news", newsRouter);
   if (watchlistRouter) {
     if (mongoPreGate) app.use("/api/watchlists", mongoPreGate, watchlistRouter);
     else app.use("/api/watchlists", watchlistRouter);

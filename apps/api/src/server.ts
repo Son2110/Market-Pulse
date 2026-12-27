@@ -15,6 +15,7 @@ import {
   ObservedSearchService,
   StockSearchService,
 } from "./modules/market/index.js";
+import { createNewsRouter, NewsService } from "./modules/news/index.js";
 import { createWatchlistApi } from "./modules/watchlists/index.js";
 import { capabilitySnapshot } from "./platform/health/capability-state.js";
 import { connectWithRetry, createStores } from "./stores.js";
@@ -121,6 +122,7 @@ const server = createServer(
         () => connectedBefore && !shuttingDown,
       )
       : undefined,
+    newsRouter: createNewsRouter(new NewsService()),
     watchlistRouter: watchlists.router,
     ingestionRouter: createIngestionApi({
       store: ingestionStore,

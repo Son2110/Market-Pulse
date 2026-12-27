@@ -880,3 +880,35 @@ test("gold synthetic UI handles disabled 404, unit switching, spread_inverted wa
   await expect(page.getByText("Hệ số quy đổi: 0.1", { exact: true })).toBeVisible();
   await noOverflow(page);
 });
+
+test("link-only market news page filters by symbol, query, preserves external link safety and retries errors", async ({ page }) => {
+  await page.goto("/news");
+  await expect(page.getByRole("heading", { name: "Tin tức tài chính (link-only)", exact: true })).toBeVisible();
+  await expect(page.getByText("SYNTHETIC FIXTURE — NOT MARKET DATA", { exact: true })).toBeVisible();
+  const listItems = page.locator(".news-item");
+  await expect(listItems).toHaveCount(9);
+  const firstExternalLink = listItems.first().locator("a.news-title-link");
+  await expect(firstExternalLink).toHaveAttribute("target", "_blank");
+  await expect(firstExternalLink).toHaveAttribute("rel", "noopener noreferrer");
+  await noOverflow(page);
+
+  await page.getByRole("group", { name: "Lọc tin theo mã", exact: true }).getByRole("button", { name: "FPT", exact: true }).click();
+  await expect(listItems).toHaveCount(2);
+  await page.getByLabel("Tìm theo tiêu đề tin tức", { exact: true }).fill("chuyen doi so");
+  await page.getByRole("button", { name: "Tìm tin", exact: true }).click();
+  await expect(listItems).toHaveCount(1);
+  await expect(listItems.first()).toContainText("FPT công bố cập nhật");
+  await noOverflow(page);
+
+  let failNews = true;
+  await page.route("**/api/news*", async route => {
+    if (failNews) { await route.fulfill({ status: 503, json: { error: "unavailable" } }); return; }
+    await route.continue();
+  });
+  await page.getByRole("group", { name: "Lọc tin theo mã", exact: true }).getByRole("button", { name: "Tất cả mã", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Chưa thể tải tin tức", exact: true })).toBeVisible();
+  failNews = false;
+  await page.getByRole("button", { name: "Thử lại", exact: true }).click();
+  await expect(listItems).toHaveCount(1);
+  await noOverflow(page);
+});
