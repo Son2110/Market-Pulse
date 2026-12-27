@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS builder
+FROM node:26-bookworm-slim AS builder
 
 WORKDIR /workspace
 COPY package.json package-lock.json ./
@@ -12,7 +12,7 @@ COPY apps/api apps/api
 COPY packages/schemas packages/schemas
 RUN npm run build --workspace=@marketpulse/contracts && npm run build --workspace=@marketpulse/api
 
-FROM node:22-bookworm-slim AS deps
+FROM node:26-bookworm-slim AS deps
 
 WORKDIR /workspace
 COPY package.json package-lock.json ./
@@ -21,7 +21,7 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 RUN npm ci --omit=dev --workspace=@marketpulse/contracts --workspace=@marketpulse/api
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 
 WORKDIR /workspace
 ENV NODE_ENV=production
