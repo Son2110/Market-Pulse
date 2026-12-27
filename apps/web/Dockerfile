@@ -12,7 +12,7 @@ COPY packages/schemas packages/schemas
 COPY apps/web apps/web
 RUN npm run build --workspace=@marketpulse/contracts && npm run build --workspace=@marketpulse/web
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 
 USER root
 COPY apps/web/docker/40-marketpulse-env.sh /docker-entrypoint.d/40-marketpulse-env.sh
