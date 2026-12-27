@@ -29,6 +29,7 @@ import MarketOverview from "./MarketOverview.js";
 import SiteHeader from "./SiteHeader.js";
 import Account from "./Account.js";
 import GoldQuotes from "./GoldQuotes.js";
+import NewsPage from "./NewsPage.js";
 import "./styles.css";
 
 type SearchState =
@@ -298,6 +299,8 @@ export default function App() {
     <Route path="/market/" element={<MarketOverview />} />
     <Route path="/gold" element={<GoldQuotes />} />
     <Route path="/gold/" element={<GoldQuotes />} />
+    <Route path="/news" element={<NewsPage />} />
+    <Route path="/news/" element={<NewsPage />} />
     <Route path="/watchlists" element={<Watchlists />} />
     <Route path="/watchlists/" element={<Watchlists />} />
     <Route path="/account" element={<AccountRoute />} />
