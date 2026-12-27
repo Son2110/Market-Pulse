@@ -820,3 +820,63 @@ test("real stored observed search → detail/chart/collection-status/revision �
     }
   }
 });
+
+test("gold synthetic UI handles disabled 404, unit switching, spread_inverted warning, history and retry with explicit stubs", async ({ page }) => {
+  const dataset = { mode: "fixture", label: "SYNTHETIC FIXTURE — NOT MARKET DATA", freshness: "fixture / unknown", timezone: "Asia/Ho_Chi_Minh" };
+  const mkRow = (unit: "vnd_per_tael" | "vnd_per_chi", product: "gold_bar_sjc" | "plain_ring_9999") => {
+    const isSjc = product === "gold_bar_sjc";
+    const buy = isSjc ? (unit === "vnd_per_chi" ? "8150000" : "81500000") : (unit === "vnd_per_chi" ? "8100000" : "81000000");
+    const sell = isSjc ? (unit === "vnd_per_chi" ? "8350000" : "83500000") : (unit === "vnd_per_chi" ? "8050000" : "80500000");
+    const spread = isSjc ? (unit === "vnd_per_chi" ? "200000" : "2000000") : (unit === "vnd_per_chi" ? "-50000" : "-500000");
+    return {
+      assetId: (isSjc ? "a" : "b").repeat(64),
+      snapshotId: (isSjc ? "c" : "d").repeat(64),
+      provider: "marketpulse-fixture",
+      brand: isSjc ? "SJC" : "PNJ",
+      product,
+      purity: "999.9",
+      region: isSjc ? "TP.HCM" : null,
+      requestedRegion: isSjc ? "TP.HCM" : null,
+      quotes: { buy, sell, spread, currency: "VND", unit },
+      time: { sourceAsOf: isSjc ? "2026-09-25T14:30:00+07:00" : null, collectedAt: "2026-09-25T14:35:00+07:00", referenceDate: "2026-09-25", referenceDateType: isSjc ? "source_date" : "collected_date", timezone: "Asia/Ho_Chi_Minh" },
+      qualityFlags: { sourceTimestampStatus: isSjc ? "verified" : "unknown", regionStatus: isSjc ? "verified" : "not_applicable", priceIntegrity: isSjc ? "valid" : "spread_inverted" },
+      provenance: { provider: "marketpulse-fixture", originalBuy: isSjc ? "81500000" : "81000000", originalSell: isSjc ? "83500000" : "80500000", originalUnit: "vnd_per_tael", conversionFactor: "1", sourceUrl: null, adapterVersion: "1.0.0", schemaVersion: "1.0.0" },
+      dataset,
+    };
+  };
+  let disabled = true;
+  let historyFails = true;
+  await page.route("**/api/gold/quotes/latest?*", async route => {
+    if (disabled) { await route.fulfill({ status: 404, json: { error: "not_found" } }); return; }
+    const params = new URL(route.request().url()).searchParams;
+    const unit = params.get("unit") === "vnd_per_chi" ? "vnd_per_chi" : "vnd_per_tael";
+    const product = params.get("product");
+    const rows = [mkRow(unit, "gold_bar_sjc"), mkRow(unit, "plain_ring_9999")].filter(r => !product || r.product === product);
+    await route.fulfill({ json: { data: rows, metadata: { status: rows.length ? "available" : "no_data", count: rows.length, page: 1, limit: 100, totalRecords: rows.length, totalPages: rows.length ? 1 : 0, hasMore: false, dataset, freshness: "fixture / unknown", completeness: "unknown", unit, presentationConversionFactor: unit === "vnd_per_chi" ? "0.1" : "1", selectionSemantics: "test", consistency: "eventual" } } });
+  });
+  await page.route("**/api/gold/quotes/history?*", async route => {
+    if (historyFails) { await route.fulfill({ status: 503, json: { error: "gold_history_unavailable" } }); return; }
+    const params = new URL(route.request().url()).searchParams;
+    const unit = params.get("unit") === "vnd_per_chi" ? "vnd_per_chi" : "vnd_per_tael";
+    const product = params.get("product") === "plain_ring_9999" ? "plain_ring_9999" : "gold_bar_sjc";
+    const rows = [mkRow(unit, product)];
+    await route.fulfill({ json: { data: rows, metadata: { status: "available", count: 1, page: 1, limit: 100, totalRecords: 1, totalPages: 1, hasMore: false, dataset, freshness: "fixture / unknown", completeness: "unknown", unit, presentationConversionFactor: unit === "vnd_per_chi" ? "0.1" : "1", selectionSemantics: "test", consistency: "eventual" } } });
+  });
+  await page.goto("/gold");
+  await expect(page.getByRole("heading", { name: "Tính năng đọc giá vàng đang tắt", exact: true })).toBeVisible();
+  await expect(page.getByText("SYNTHETIC FIXTURE — NOT MARKET DATA", { exact: true })).toBeVisible();
+  await noOverflow(page);
+  disabled = false;
+  await page.getByRole("button", { name: "Thử lại", exact: true }).click();
+  const latestTable = page.getByRole("table", { name: /Báo giá vàng tổng hợp/ });
+  await expect(latestTable).toContainText("81500000");
+  await expect(latestTable).toContainText("spread_inverted");
+  await expect(page.getByRole("heading", { name: "Chưa thể tải lịch sử giá vàng", exact: true })).toBeVisible();
+  historyFails = false;
+  await page.getByRole("button", { name: "Thử lại lịch sử", exact: true }).click();
+  await expect(page.getByRole("table", { name: /Lịch sử báo giá vàng/ })).toContainText("83500000");
+  await page.getByRole("button", { name: "VND / chỉ", exact: true }).click();
+  await expect(latestTable).toContainText("8150000");
+  await expect(page.getByText("Hệ số quy đổi: 0.1", { exact: true })).toBeVisible();
+  await noOverflow(page);
+});

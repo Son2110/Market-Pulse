@@ -13,7 +13,7 @@ export default function SiteHeader({
   watchlistHref: wlHref = watchlistHref(DEFAULT_MARKET_SOURCE),
   accountHref = defaultAccountHref,
 }: {
-  active?: "market" | "search" | "account" | "watchlists";
+  active?: "market" | "search" | "account" | "watchlists" | "gold";
   marketHref?: string;
   searchHref?: string;
   watchlistHref?: string;
@@ -21,7 +21,7 @@ export default function SiteHeader({
 }) {
   return <header className="site-header"><div className="header-inner">
     <Link className="brand brand-link" to={searchHref}><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 12h4l2-5 4 11 2-6h6" /></svg></span><span>MarketPulse <strong>VN</strong></span></Link>
-    <nav className="site-nav" aria-label="Điều hướng chính"><Link to={marketHref} aria-current={active === "market" ? "page" : undefined}>Tổng quan</Link><Link to={searchHref} aria-current={active === "search" ? "page" : undefined}>Tra cứu cổ phiếu</Link><Link to={wlHref} aria-current={active === "watchlists" ? "page" : undefined}>Theo dõi</Link><Link to={accountHref} aria-current={active === "account" ? "page" : undefined}>Tài khoản</Link></nav>
+    <nav className="site-nav" aria-label="Điều hướng chính"><Link to={marketHref} aria-current={active === "market" ? "page" : undefined}>Tổng quan</Link><Link to={searchHref} aria-current={active === "search" ? "page" : undefined}>Tra cứu cổ phiếu</Link><Link to="/gold" aria-current={active === "gold" ? "page" : undefined}>Giá vàng</Link><Link to={wlHref} aria-current={active === "watchlists" ? "page" : undefined}>Theo dõi</Link><Link to={accountHref} aria-current={active === "account" ? "page" : undefined}>Tài khoản</Link></nav>
     <span className="demo-badge"><span aria-hidden="true">●</span> Bản demo</span>
   </div></header>;
 }

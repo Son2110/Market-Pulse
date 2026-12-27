@@ -25,7 +25,7 @@
 | **FR-17** | Data Source Mgmt | **Hoãn** | Chỉ có cấu hình/log cục bộ. | UI quản trị nguồn, quota, rate-limit dashboard. |
 | **FR-18** | Data Ingestion | **Một phần** | Foundation hoàn chỉnh (`POST/GET /internal/ingestion/deliveries`, BullMQ outbox/worker, `ObservedStore`, `GoldStore` API-only, CLI thủ công `eod_cli.py`). | Lịch chạy tự động hằng ngày, quyền nguồn/phân phối lại, UI giám sát. |
 
-*Ghi chú Vàng (P1.2–P1.4):* Đã có schema, ingestion và 2 API đọc synthetic (`GET /api/gold/quotes/latest`, `/history`, tắt mặc định `GOLD_READS_ENABLED=false`), chưa có UI và chưa mở luồng dữ liệu thật.
+*Ghi chú Vàng (P1.2–P1.4, PR 6A):* Đã có schema, ingestion, 2 API đọc synthetic (`GET /api/gold/quotes/latest`, `/history`, tắt mặc định `GOLD_READS_ENABLED=false`) và giao diện `/gold` (gắn nhãn `SYNTHETIC FIXTURE — NOT MARKET DATA`, đổi đơn vị `vnd_per_tael`/`vnd_per_chi`, lịch sử 32 ngày, xử lý trạng thái tắt `404`). Collector vàng thật (P1.3B) vẫn đóng do cổng quyền nguồn.
 
 ## 3. Quy tắc trung thực dữ liệu (Bắt buộc)
 
