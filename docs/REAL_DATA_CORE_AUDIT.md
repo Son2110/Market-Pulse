@@ -281,3 +281,32 @@ This handoff leaves the full remaining schedule unestimated. Documentation check
 - **Equity `volume` (`v`) → `shares`:** For rows carrying both `v` and traded value `va` (`FPT`), `va / (c × v)` equals `1.0063` (`2026-11-27`), `0.9985` (`2026-11-30`), and `1.0018` (`2026-12-01`). Public cross-checks match share counts (`FPT` `13.99M` on `26/11/2026`, `12.43M` on `27/11/2026`; `VCB` `7.56M` on `12/03/2025`). Caveats: KBS `data_day` returns a single `v` field and does not separate matched vs put-through volume; `va` is `None` on older adjusted rows (unused); `VNINDEX` volume semantics remain unverified and stay `null` / `not_available`.
 - **Equity `adjustmentBasis` → `total_return_adjusted`:** KBS back-adjusts historical equity prices for both stock dividends/splits (`VCB` `12/03/2025`) and cash dividends (`FPT` `27/11/2026`), rounded to integer VND. Historical rows may change `contentDigest` retroactively when future corporate actions occur. Index rows remain `not_applicable`.
 - **Contract update (PR 3C):** Updates equity `adjustmentBasis` from `"unknown"` to `"total_return_adjusted"` (which changes equity `barId` prior to live launch), unlocks equity `volume` (`integer >= 0` with `volumeUnit: "shares"`, or `null` / `"not_available"` when missing), and extends `GET /api/observed/assets/latest` with `previousCandle`. UI rendering of volume and `change`/`change%` remains deferred to Phase 4. Upstream redistribution rights remain a separate open gate.
+
+## Bounded local real-data acceptance · 27/12/2026
+
+**Baseline:** `17de165` (`main` after Phase 1–6A, PRs `#58`–`#71`). **Compose project:** `mp-real-accept-20261227` (ephemeral isolated loopback ports `3039`/`5189`/`27239`/`6409`, `OBSERVED_READS_ENABLED=true`, `DEFAULT_MARKET_SOURCE=observed`, `GOLD_READS_ENABLED=false`, random in-memory `INGESTION_SECRET`, no saved raw payloads or prices). **Environment:** Docker `29.8.0`, `.venv/vnstock-probe` (`vnstock 4.0.8`, `vnai 2.6.2`, `jsonschema 4.26.0`, `rfc8785 0.1.4`, zero installs/upgrades, `VNSTOCK_DISABLE_AGENT_SETUP=1`, `VNSTOCK_TELEMETRY=off`).
+
+### Runtime & Collection Results (metadata-only)
+
+- **Stack readiness:** All 5 containers (`mongodb`, `redis`, `api`, `worker`, `web`) reached `Healthy`. `/health/capabilities` returned `200` (`status: "ready"`, `defaultMarketSource: "observed"`, `observedRead: "ready"`, `goldRead: "disabled"`, `ingestionAcceptance: "ready"`, `queueDispatch: "ready"`). Nginx `/env-config.js` returned `200` with `Cache-Control: no-store` and `window.__MP_DEFAULT_MARKET_SOURCE__ = "observed";`.
+- **Single-date collection (`collector.eod_cli --enable-eod --symbols FPT,VCB,HPG,VNINDEX --delay-seconds 2 --submit --poll-seconds 60`):**
+  - `2026-12-24` (`status: "partial"`, `13:03:41–13:05:25 UTC`): `FPT`, `VCB`, `HPG` each reached `collection: "collected"` (`1` asset, `1` candle) and `delivery: "persisted"` (`receiptStatus: "success"`, `attempts: 1`, `1` asset / `1` observation). `VNINDEX` failed with `provider_transport_error` (`delivery: "not_submitted"`).
+  - `2026-12-25` (`status: "failed"`, `13:05:26–13:06:01 UTC`): `FPT` failed with `malformed_provider_response` (`delivery: "not_submitted"`); runner stopped fail-closed and marked `VCB`, `HPG`, `VNINDEX` `skipped` (`previous_collection_failed`). No retries or provider bypasses occurred.
+
+### UI-facing API Verification via Nginx (`http://127.0.0.1:5189`, metadata-only)
+
+| Check | Result |
+|---|---|
+| SPA routes (`/`, `/market`, `/stocks/FPT`, `/watchlists`, `/gold`) | All HTTP `200`, `<div id="root"></div>` present |
+| `/api/gold/quotes/latest?provider=marketpulse-fixture` | HTTP `404` (`not_found`, fail-closed while `GOLD_READS_ENABLED=false`) |
+| Observed Search `q=F` | HTTP `200`, `count: 1`, `FPT` `hasData: true`, `availability: "catalog_only"` |
+| Observed Search `q=B` (ranking) | HTTP `200`, top 5: `BCM:false`, `BID:false`, `BSR:false`, `BVH:false`, `VCB:true` (Tier 1 prefixes A–Z before Tier 2 `hasData: true`) |
+| `FPT` `latest-window` & `history` | HTTP `200`, `latestTradingDate: "2026-12-24"`, `count: 1`, `adjustmentBasis: "total_return_adjusted"`, `hasNumericVolume: true`, `volumeUnit: "shares"`, `sourceAsOf: null`, `freshness: "unknown"`, `completeness: "unknown"` |
+| `VNINDEX` `latest-window` | HTTP `404` (honest absence after `2026-12-24` transport failure; zero fixture fallback) |
+
+*(Note: in the ad-hoc metadata script, `/api/observed/assets/FPT/collection-status` and `/api/observed/assets/latest?symbols=FPT,VCB,HPG,VNINDEX` returned `400` because required date-range params / equity-only symbol constraints were omitted from those two script calls; full contract behavior remains covered by CI integration tests.)*
+
+### Cleanup & Remaining Open Gates
+
+- **Cleanup:** `docker compose -p mp-real-accept-20261227 down --volumes --remove-orphans` completed; verified `LEFTOVER_CONTAINERS=0`, `LEFTOVER_VOLUMES=0`, and temporary `INGESTION_SECRET` removed from the shell environment.
+- **Open external gates (unchanged / remain CLOSED):** upstream KBS/exchange automated daily collection, retention, and public redistribution rights; live cron/scheduler activation; real Gold collector (`P1.3B`); Vietnamese news (`P2.2`).
