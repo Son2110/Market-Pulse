@@ -16,7 +16,16 @@ import {
   StockSearchService,
 } from "./modules/market/index.js";
 import { createNewsRouter, NewsService } from "./modules/news/index.js";
-import { createAlertsApi, createRealtimeRouter, MongoAlertRepository, MongoTimeSeriesTickRepository } from "./modules/realtime/index.js";
+import {
+  createAlertsApi,
+  createRealtimeRouter,
+  createWsTicketRouter,
+  MongoAlertRepository,
+  MongoTimeSeriesTickRepository,
+  RealtimeWsGateway,
+  RedisWsTicketStore,
+  WsTicketService,
+} from "./modules/realtime/index.js";
 import { createWatchlistApi } from "./modules/watchlists/index.js";
 import { capabilitySnapshot } from "./platform/health/capability-state.js";
 import { connectWithRetry, createStores } from "./stores.js";
@@ -66,6 +75,12 @@ const alertsApi = alertRepo
     provider: marketData,
     isReady: () => !shuttingDown && authReady && realtimeReady && stores.tracker.isMongoHealthy(),
   })
+  : undefined;
+const wsTicketService = config.realtimeStreamEnabled
+  ? new WsTicketService(new RedisWsTicketStore(stores.redis))
+  : undefined;
+const wsGateway = wsTicketService
+  ? new RealtimeWsGateway({ ticketService: wsTicketService, redisUrl: config.redisUrl })
   : undefined;
 
 const server = createServer(
@@ -142,6 +157,14 @@ const server = createServer(
     realtimeRouter: timeSeriesRepo
       ? createRealtimeRouter(timeSeriesRepo, () => !shuttingDown && realtimeReady && stores.tracker.isMongoHealthy())
       : undefined,
+    wsTicketRouter: wsTicketService
+      ? createWsTicketRouter({
+        ticketService: wsTicketService,
+        authenticate: auth.authenticate,
+        isReady: () => !shuttingDown && authReady && realtimeReady && stores.redis.isReady,
+      })
+      : undefined,
+    realtimeMetrics: wsGateway ? () => wsGateway.getStats() : undefined,
     watchlistRouter: watchlists.router,
     ingestionRouter: createIngestionApi({
       store: ingestionStore,
@@ -215,6 +238,18 @@ async function connectStores(): Promise<boolean> {
   }
   if (shuttingDown) return false;
   // Missing Redis DNS must not compete with required Mongo startup on a cold API.
+  let wsSubscriberAttached = false;
+  if (wsGateway) {
+    wsGateway.attach(server);
+    stores.redis.on("ready", () => {
+      if (wsSubscriberAttached || shuttingDown) return;
+      wsSubscriberAttached = true;
+      void wsGateway.connectSubscriber().catch(() => {
+        wsSubscriberAttached = false;
+        console.warn(JSON.stringify({ event: "ws_pubsub_subscriber_unavailable" }));
+      });
+    });
+  }
   stores.startRedisRecovery();
   if (config.ingestionSecret) {
     ingestionQueue = createIngestionQueue(config.redisUrl, queueName, true, "api");
@@ -245,6 +280,7 @@ async function shutdown(signal: string, exitCode = 0) {
     (async () => {
       await startupPromise?.catch(() => false);
       await Promise.allSettled([
+        wsGateway?.close() ?? Promise.resolve(),
         ingestionQueue?.close() ?? Promise.resolve(),
         stores.close(),
       ]);

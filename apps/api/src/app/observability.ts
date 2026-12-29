@@ -15,11 +15,20 @@ export interface AccessLogEntry {
   durationMs: number;
 }
 
+export interface RealtimeMetricsSnapshot {
+  activeConnections: number;
+  ticksBroadcast: number;
+  alertsBroadcast: number;
+  droppedBackpressure: number;
+}
+
 export interface ObservabilityOptions {
   /** Optional sink for redacted structured JSON access logs (disabled when omitted). */
   accessLog?: (entry: AccessLogEntry) => void;
   /** Optional capability snapshot reader for dependency readiness gauges on /metrics. */
   capabilitySnapshot?: () => Promise<ReturnType<typeof capabilitySnapshotFn>>;
+  /** Optional real-time WebSocket gateway metrics snapshot for Prometheus exposition. */
+  realtimeMetrics?: () => RealtimeMetricsSnapshot;
   now?: () => number;
   startedAtMs?: number;
 }
@@ -183,6 +192,24 @@ export function createObservability(options: ObservabilityOptions = {}): {
       } catch {
         // Keep /metrics available even when dependency probing throws.
       }
+    }
+
+    if (options.realtimeMetrics) {
+      const rt = options.realtimeMetrics();
+      lines.push(
+        "# HELP marketpulse_ws_connections_active Active WebSocket connections on this API process.",
+        "# TYPE marketpulse_ws_connections_active gauge",
+        `marketpulse_ws_connections_active ${rt.activeConnections}`,
+        "# HELP marketpulse_realtime_ticks_processed_total Realtime tick frames broadcast over WebSockets.",
+        "# TYPE marketpulse_realtime_ticks_processed_total counter",
+        `marketpulse_realtime_ticks_processed_total ${rt.ticksBroadcast}`,
+        "# HELP marketpulse_realtime_alerts_triggered_total Realtime alert frames delivered over WebSockets.",
+        "# TYPE marketpulse_realtime_alerts_triggered_total counter",
+        `marketpulse_realtime_alerts_triggered_total ${rt.alertsBroadcast}`,
+        "# HELP marketpulse_ws_messages_dropped_backpressure_total Messages dropped or terminated due to WebSocket backpressure.",
+        "# TYPE marketpulse_ws_messages_dropped_backpressure_total counter",
+        `marketpulse_ws_messages_dropped_backpressure_total ${rt.droppedBackpressure}`,
+      );
     }
 
     response.status(200).send(`${lines.join("\n")}\n`);

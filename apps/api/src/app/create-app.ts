@@ -1,12 +1,13 @@
 import express, { type ErrorRequestHandler, type Express, type RequestHandler, type Router } from "express";
 import { isMongoDependencyError } from "../platform/dependencies/dependency-status.js";
 import { createHealthRouter, type HealthChecks, type HealthRouterOptions } from "./health-router.js";
-import { createObservability, type AccessLogEntry } from "./observability.js";
+import { createObservability, type AccessLogEntry, type RealtimeMetricsSnapshot } from "./observability.js";
 
-export type { AccessLogEntry, HealthChecks };
+export type { AccessLogEntry, HealthChecks, RealtimeMetricsSnapshot };
 
 export interface HealthOptions extends HealthRouterOptions {
   accessLog?: (entry: AccessLogEntry) => void;
+  realtimeMetrics?: () => RealtimeMetricsSnapshot;
   beforeMongoRoute?: () => Promise<void>;
   onMongoDependencyError?: () => void;
   authRouter?: Router;
@@ -20,6 +21,7 @@ export interface HealthOptions extends HealthRouterOptions {
   newsRouter?: Router;
   alertsRouter?: Router;
   realtimeRouter?: Router;
+  wsTicketRouter?: Router;
 }
 
 /** Composes the Express HTTP application with health probes, domain routers, and sanitized error handling. */
@@ -45,7 +47,9 @@ export function createApp({
   newsRouter,
   alertsRouter,
   realtimeRouter,
+  wsTicketRouter,
   accessLog,
+  realtimeMetrics,
 }: HealthOptions): Express {
   const app = express();
   app.disable("x-powered-by");
@@ -53,6 +57,7 @@ export function createApp({
   const observability = createObservability({
     accessLog,
     capabilitySnapshot,
+    realtimeMetrics,
   });
   app.use(observability.middleware);
   app.use(observability.metricsRouter);
@@ -100,6 +105,10 @@ export function createApp({
   if (realtimeRouter) {
     if (mongoPreGate) app.use("/api/realtime", mongoPreGate, realtimeRouter);
     else app.use("/api/realtime", realtimeRouter);
+  }
+  if (wsTicketRouter) {
+    if (mongoPreGate) app.use("/api/realtime", mongoPreGate, wsTicketRouter);
+    else app.use("/api/realtime", wsTicketRouter);
   }
   if (watchlistRouter) {
     if (mongoPreGate) app.use("/api/watchlists", mongoPreGate, watchlistRouter);
