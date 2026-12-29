@@ -43,6 +43,7 @@ services:
       OBSERVED_READS_ENABLED: ${OBSERVED_READS_ENABLED:-false}
       GOLD_READS_ENABLED: ${GOLD_READS_ENABLED:-false}
       DEFAULT_MARKET_SOURCE: ${DEFAULT_MARKET_SOURCE:-fixture}
+      REALTIME_STREAM_ENABLED: ${REALTIME_STREAM_ENABLED:-true}
     depends_on:
       mongodb:
         condition: service_healthy
@@ -64,6 +65,7 @@ services:
     environment:
       MONGODB_URL: mongodb://mongodb:27017/marketpulse?serverSelectionTimeoutMS=1000
       REDIS_URL: redis://redis:6379
+      REALTIME_STREAM_ENABLED: ${REALTIME_STREAM_ENABLED:-true}
     depends_on:
       mongodb:
         condition: service_healthy

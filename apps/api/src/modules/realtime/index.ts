@@ -6,3 +6,5 @@ export { AlertEngine, InMemoryAlertRateLimiter, RedisAlertRateLimiter, type Aler
 export { RealtimeStreamPipeline, type StreamPipelineOptions } from "./stream-pipeline.js";
 export { createAlertsApi, type AlertsApiOptions } from "./alerts-router.js";
 export { createRealtimeRouter } from "./realtime-router.js";
+export { createWsTicketRouter, InMemoryWsTicketStore, RedisWsTicketStore, WsTicketService, WS_TICKET_TTL_SECONDS, type WsTicketStorePort } from "./ws-ticket.js";
+export { RealtimeWsGateway, WS_PATH, WS_MAX_CONNECTIONS_PER_USER, WS_BACKPRESSURE_HIGH_WATER_BYTES, WS_BACKPRESSURE_TERMINATE_BYTES, type WsGatewayOptions, type WsGatewayStats } from "./ws-gateway.js";
