@@ -2,12 +2,21 @@ import { createServer } from "node:http";
 import { readConfig } from "./config.js";
 import { createWorkerHealthHandler, withinTimeout } from "./dependency-lifecycle.js";
 import { IngestionStore, startIngestionWorker } from "./modules/ingestion/index.js";
+import {
+  AlertEngine,
+  MongoAlertRepository,
+  MongoTimeSeriesTickRepository,
+  RealtimeStreamPipeline,
+  RedisAlertRateLimiter,
+  SyntheticTickFeed,
+} from "./modules/realtime/index.js";
 import { connectWithRetry, createStores } from "./stores.js";
 
 const config = readConfig();
 const stores = createStores(config, "worker");
 const shutdownController = new AbortController();
 let runtime: Awaited<ReturnType<typeof startIngestionWorker>> | undefined;
+let realtimePipeline: RealtimeStreamPipeline | undefined;
 let shuttingDown = false;
 
 const healthPort = process.env.WORKER_HEALTH_PORT ? Number(process.env.WORKER_HEALTH_PORT) : 3002;
@@ -50,6 +59,21 @@ const startup = (async () => {
     probeTimeoutMs: config.dependencyTimeoutMs,
   });
   console.info(JSON.stringify({ event: "ingestion_worker_initialized" }));
+  if (config.realtimeStreamEnabled) {
+    const timeSeries = new MongoTimeSeriesTickRepository(stores.mongo.db());
+    const alertRepo = new MongoAlertRepository(stores.mongo.db());
+    await Promise.all([timeSeries.initialize(), alertRepo.initialize()]);
+    const rateLimiter = new RedisAlertRateLimiter(stores.redis);
+    realtimePipeline = new RealtimeStreamPipeline({
+      redisUrl: config.redisUrl,
+      feed: new SyntheticTickFeed(),
+      timeSeries,
+      alertEngine: new AlertEngine(alertRepo, rateLimiter),
+      tickIntervalMs: config.realtimeTickIntervalMs,
+    });
+    await realtimePipeline.start();
+    console.info(JSON.stringify({ event: "realtime_stream_pipeline_started", tickIntervalMs: config.realtimeTickIntervalMs }));
+  }
 })();
 
 void startup.catch((error: unknown) => {
@@ -80,6 +104,9 @@ async function shutdown(code = 0, signal = "SIGTERM") {
   ).catch(() => undefined);
   await startup.catch(() => undefined);
   await Promise.allSettled([
+    realtimePipeline
+      ? withinTimeout(() => realtimePipeline!.stop(), 2000, "realtime_pipeline_close_timeout").catch(() => undefined)
+      : Promise.resolve(),
     runtime
       ? withinTimeout(() => runtime!.close(), 2000, "worker_runtime_close_timeout").catch(() => undefined)
       : Promise.resolve(),

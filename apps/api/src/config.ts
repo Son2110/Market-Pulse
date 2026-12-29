@@ -15,6 +15,8 @@ export interface ApiConfig {
   observedReadsEnabled: boolean;
   goldReadsEnabled: boolean;
   defaultMarketSource: MarketSource;
+  realtimeStreamEnabled: boolean;
+  realtimeTickIntervalMs: number;
 }
 
 function integerSetting(name: string, value: string | undefined, fallback: number, minimum: number, maximum: number): number {
@@ -45,6 +47,7 @@ function hostSetting(value: string | undefined): string {
 export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
   if (env.GOLD_READS_ENABLED !== undefined && !["true", "false"].includes(env.GOLD_READS_ENABLED)) throw new Error("Invalid GOLD_READS_ENABLED configuration.");
   if (env.OBSERVED_READS_ENABLED !== undefined && !["true", "false"].includes(env.OBSERVED_READS_ENABLED)) throw new Error("Invalid OBSERVED_READS_ENABLED configuration.");
+  if (env.REALTIME_STREAM_ENABLED !== undefined && !["true", "false"].includes(env.REALTIME_STREAM_ENABLED)) throw new Error("Invalid REALTIME_STREAM_ENABLED configuration.");
   if (env.DEFAULT_MARKET_SOURCE !== undefined && !["fixture", "observed"].includes(env.DEFAULT_MARKET_SOURCE)) throw new Error("Invalid DEFAULT_MARKET_SOURCE configuration.");
   if (env.INGESTION_SECRET && !/^[a-fA-F0-9]{64}$/.test(env.INGESTION_SECRET)) throw new Error("Invalid INGESTION_SECRET configuration.");
   const observedReadsEnabled = env.OBSERVED_READS_ENABLED === "true";
@@ -67,5 +70,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     observedReadsEnabled,
     goldReadsEnabled: env.GOLD_READS_ENABLED === "true",
     defaultMarketSource,
+    realtimeStreamEnabled: env.REALTIME_STREAM_ENABLED === "true",
+    realtimeTickIntervalMs: integerSetting("REALTIME_TICK_INTERVAL_MS", env.REALTIME_TICK_INTERVAL_MS, 1000, 100, 60_000),
   };
 }

@@ -16,6 +16,7 @@ import {
   StockSearchService,
 } from "./modules/market/index.js";
 import { createNewsRouter, NewsService } from "./modules/news/index.js";
+import { createAlertsApi, createRealtimeRouter, MongoAlertRepository, MongoTimeSeriesTickRepository } from "./modules/realtime/index.js";
 import { createWatchlistApi } from "./modules/watchlists/index.js";
 import { capabilitySnapshot } from "./platform/health/capability-state.js";
 import { connectWithRetry, createStores } from "./stores.js";
@@ -29,6 +30,7 @@ let authReady = false;
 let marketDataReady = false;
 let stockSearchReady = false;
 let watchlistReady = false;
+let realtimeReady = false;
 let shuttingDown = false;
 let startupPromise: Promise<boolean> | undefined;
 let ingestionReady = false;
@@ -55,6 +57,16 @@ const watchlists = createWatchlistApi({
     && watchlistReady
     && stores.tracker.isMongoHealthy(),
 });
+const timeSeriesRepo = config.realtimeStreamEnabled ? new MongoTimeSeriesTickRepository(stores.mongo.db()) : undefined;
+const alertRepo = config.realtimeStreamEnabled ? new MongoAlertRepository(stores.mongo.db()) : undefined;
+const alertsApi = alertRepo
+  ? createAlertsApi({
+    repository: alertRepo,
+    authenticate: auth.authenticate,
+    provider: marketData,
+    isReady: () => !shuttingDown && authReady && realtimeReady && stores.tracker.isMongoHealthy(),
+  })
+  : undefined;
 
 const server = createServer(
   createApp({
@@ -126,6 +138,10 @@ const server = createServer(
       )
       : undefined,
     newsRouter: createNewsRouter(new NewsService()),
+    alertsRouter: alertsApi?.router,
+    realtimeRouter: timeSeriesRepo
+      ? createRealtimeRouter(timeSeriesRepo, () => !shuttingDown && realtimeReady && stores.tracker.isMongoHealthy())
+      : undefined,
     watchlistRouter: watchlists.router,
     ingestionRouter: createIngestionApi({
       store: ingestionStore,
@@ -187,6 +203,15 @@ async function connectStores(): Promise<boolean> {
   } catch {
     console.warn(JSON.stringify({ event: "watchlist_initialization_unavailable" }));
     return false;
+  }
+  if (timeSeriesRepo && alertsApi) {
+    try {
+      await Promise.all([timeSeriesRepo.initialize(), alertsApi.initialize()]);
+      realtimeReady = true;
+    } catch {
+      console.warn(JSON.stringify({ event: "realtime_initialization_unavailable" }));
+      return false;
+    }
   }
   if (shuttingDown) return false;
   // Missing Redis DNS must not compete with required Mongo startup on a cold API.
