@@ -1,4 +1,5 @@
 import { hasExactKeys, isValidCalendarDate } from "@marketpulse/contracts/validation";
+import { fetchJson } from "./lib/http-client.js";
 
 export type GoldProduct = "gold_bar_sjc" | "plain_ring_9999";
 export type GoldProductFilter = "all" | GoldProduct;
@@ -248,29 +249,20 @@ async function fetchGold(
   request: typeof fetch,
   timeoutMs: number,
 ): Promise<GoldReadResponse> {
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await request(url, {
-      signal: AbortSignal.any([signal, timeout.signal]),
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-    });
-    if (response.status === 400) throw new GoldError("invalid");
-    if (response.status === 404) throw new GoldError(isLatest ? "disabled" : "not_found");
-    if (!response.ok) throw new GoldError("unavailable");
-    let body: unknown;
-    try { body = await response.json(); } catch { throw new GoldError("response"); }
-    if (!isGoldReadResponse(body, expectedUnit)) throw new GoldError("response");
-    return body;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    if (timeout.signal.aborted) throw new GoldError("timeout");
-    if (error instanceof GoldError) throw error;
-    throw new GoldError("network");
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetchJson<GoldReadResponse, GoldError>({
+    url,
+    signal,
+    request,
+    timeoutMs,
+    mapStatusError: (status) => new GoldError(
+      status === 400 ? "invalid" : status === 404 ? (isLatest ? "disabled" : "not_found") : "unavailable",
+    ),
+    parseError: () => new GoldError("response"),
+    timeoutError: () => new GoldError("timeout"),
+    networkError: () => new GoldError("network"),
+    isDomainError: (error): error is GoldError => error instanceof GoldError,
+    guard: (body) => isGoldReadResponse(body, expectedUnit),
+  });
 }
 
 export function fetchGoldLatest(

@@ -1,4 +1,5 @@
 import { hasExactKeys } from "@marketpulse/contracts/validation";
+import { fetchJson } from "./lib/http-client.js";
 
 export interface NewsItem {
   id: string;
@@ -102,28 +103,18 @@ export async function fetchNews(
   request: typeof fetch = fetch,
   timeoutMs = 10_000,
 ): Promise<NewsResponse> {
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await request(newsUrl(options), {
-      signal: AbortSignal.any([signal, timeout.signal]),
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-    });
-    if (response.status === 400) throw new NewsError("invalid");
-    if (!response.ok) throw new NewsError("unavailable");
-    let body: unknown;
-    try { body = await response.json(); } catch { throw new NewsError("response"); }
-    if (!isNewsResponse(body)) throw new NewsError("response");
-    return body;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    if (timeout.signal.aborted) throw new NewsError("timeout");
-    if (error instanceof NewsError) throw error;
-    throw new NewsError("network");
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetchJson<NewsResponse, NewsError>({
+    url: newsUrl(options),
+    signal,
+    request,
+    timeoutMs,
+    mapStatusError: (status) => new NewsError(status === 400 ? "invalid" : "unavailable"),
+    parseError: () => new NewsError("response"),
+    timeoutError: () => new NewsError("timeout"),
+    networkError: () => new NewsError("network"),
+    isDomainError: (error): error is NewsError => error instanceof NewsError,
+    guard: isNewsResponse,
+  });
 }
 
 export function newsErrorMessage(error: unknown): string {

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router";
+import { useAsyncResource } from "./hooks/useAsyncResource.js";
 import ObservedMarketOverview, { OverviewSourceLinks } from "./ObservedMarketOverview.js";
 import { overviewHref, overviewMode } from "./observed-market-overview.js";
 import { DEFAULT_MARKET_SOURCE } from "./market-source.js";
@@ -59,27 +60,17 @@ function IndexObservations({ response }: { response: IndexHistoryResponse }) {
   </section>;
 }
 
-type OverviewState = { status: "loading" } | { status: "loaded"; response: IndexHistoryResponse } | { status: "error"; message: string };
-
 function FixtureMarketOverview() {
-  const [state, setState] = useState<OverviewState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
-  const requestId = useRef(0);
   useEffect(() => {
     document.title = "Tổng quan thị trường — VN-Index | MarketPulse VN";
-    const id = ++requestId.current;
-    const controller = new AbortController();
-    setState({ status: "loading" });
-    void fetchIndexHistory(controller.signal).then((response) => {
-      if (id === requestId.current && !controller.signal.aborted) setState({ status: "loaded", response });
-    }).catch((error: unknown) => {
-      if (id !== requestId.current || controller.signal.aborted) return;
-      setState({ status: "error", message: indexErrorMessage(error) });
-    });
-    return () => { requestId.current += 1; controller.abort(); };
-  }, [attempt]);
+  }, []);
+  const { state, retry } = useAsyncResource(
+    (signal) => fetchIndexHistory(signal),
+    [],
+    { formatError: indexErrorMessage },
+  );
 
-  const response = state.status === "loaded" ? state.response : null;
+  const response = state.status === "loaded" ? state.data : null;
   const statusText = state.status === "loading" ? "Đang tải các quan sát VN-Index…" : state.status === "error" ? state.message
     : response?.data.candles.length ? `Đã tải ${response.data.candles.length} quan sát VN-Index.` : "Chưa có dữ liệu ngày cho VN-Index.";
   return <>
@@ -90,8 +81,8 @@ function FixtureMarketOverview() {
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusText}</p>
       <div aria-busy={state.status === "loading"}>
         {state.status === "loading" ? <section className="state-panel overview-state"><span className="state-icon loading-icon" aria-hidden="true">↗</span><h2>Đang tải VN-Index…</h2><p>Đang đọc các quan sát ngày và thông tin nguồn.</p></section>
-          : state.status === "error" ? <section className="state-panel error-panel overview-state" role="alert"><h2>Chưa thể tải VN-Index</h2><p>{state.message}</p><button className="secondary-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Thử lại</button></section>
-            : response && <div className="overview-workspace"><div className="overview-main-column">{response.data.candles.length ? <><IndexSummary response={response} /><FixtureIndexChart candles={response.data.candles} /><IndexObservations response={response} /></> : <section className="detail-card state-panel overview-state"><h2>Chưa có dữ liệu ngày</h2><p>VN-Index đã được nhận diện, nhưng chưa có quan sát trong kết quả. Chưa có mức đóng cửa hay thay đổi để hiển thị.</p><button className="secondary-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Tải lại</button></section>}</div><IndexSource response={response} /></div>}
+          : state.status === "error" ? <section className="state-panel error-panel overview-state" role="alert"><h2>Chưa thể tải VN-Index</h2><p>{state.message}</p><button className="secondary-button" type="button" onClick={retry}>Thử lại</button></section>
+            : response && <div className="overview-workspace"><div className="overview-main-column">{response.data.candles.length ? <><IndexSummary response={response} /><FixtureIndexChart candles={response.data.candles} /><IndexObservations response={response} /></> : <section className="detail-card state-panel overview-state"><h2>Chưa có dữ liệu ngày</h2><p>VN-Index đã được nhận diện, nhưng chưa có quan sát trong kết quả. Chưa có mức đóng cửa hay thay đổi để hiển thị.</p><button className="secondary-button" type="button" onClick={retry}>Tải lại</button></section>}</div><IndexSource response={response} /></div>}
       </div>
       <section className="detail-card overview-search-card" aria-labelledby="search-link-heading"><div><p className="eyebrow">Điều hướng tra cứu</p><h2 id="search-link-heading">Tra cứu cổ phiếu</h2><p className="small muted">Tìm kiếm và mở chi tiết từng doanh nghiệp trong danh mục 10 mã demo.</p></div><Link className="detail-link" to={searchRootHref("fixture")}>Mở trang tra cứu <span aria-hidden="true">→</span></Link></section>
     </main>

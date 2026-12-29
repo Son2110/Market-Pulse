@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import SiteHeader from "./SiteHeader.js";
+import { useAsyncResource } from "./hooks/useAsyncResource.js";
 import { ObservedIndexChart } from "./IndexCharts.js";
 import ObservedHotBasket from "./ObservedHotBasket.js";
 import { sampleRange } from "./observed-detail.js";
-import { fetchObservedIndexHistory, fetchObservedIndexLatestWindow, ObservedIndexError, observedIndexErrorMessage, overviewHref, type ObservedIndexHistory, type ObservedIndexLatestWindow, type OverviewMode } from "./observed-market-overview.js";
+import { fetchObservedIndexHistory, fetchObservedIndexLatestWindow, ObservedIndexError, observedIndexErrorMessage, overviewHref, type ObservedIndexHistory, type OverviewMode } from "./observed-market-overview.js";
 import { searchRootHref } from "./stock-search.js";
 import { watchlistHref } from "./watchlist-session.js";
 import "./observed-market-overview.css";
@@ -57,43 +58,35 @@ function IndexTable({ response }: { response: ObservedIndexHistory }) {
   </section>;
 }
 
-type State = { status: "loading" } | { status: "loaded"; response: ObservedIndexHistory } | { status: "error"; message: string; retry: boolean };
-type WindowState = { status: "loading" } | { status: "loaded"; response: ObservedIndexLatestWindow } | { status: "error"; message: string };
 export default function ObservedMarketOverview({ mode }: { mode: Exclude<OverviewMode, { kind: "fixture" }> }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [state, setState] = useState<State>({ status: "loading" }); const [attempt, setAttempt] = useState(0); const requestId = useRef(0);
-  const [windowState, setWindowState] = useState<WindowState>({ status: "loading" }); const [windowAttempt, setWindowAttempt] = useState(0);
   const parameters = new URLSearchParams(location.search);
   const latestMode = mode.kind === "latest";
+
+  useEffect(() => {
+    document.title = "Tổng quan VN-Index — Dữ liệu đã lưu | MarketPulse VN";
+  }, []);
+
+  const { state: windowState, retry: retryWindow } = useAsyncResource(
+    (signal) => fetchObservedIndexLatestWindow(signal),
+    [latestMode],
+    { enabled: latestMode, formatError: observedIndexErrorMessage },
+  );
+
   const windowLoading = latestMode && windowState.status === "loading";
-  const resolvedRange = latestMode && windowState.status === "loaded" ? windowState.response.meta.range : null;
+  const resolvedRange = latestMode && windowState.status === "loaded" ? windowState.data.meta.range : null;
   const from = mode.kind === "observed" ? mode.range.from : latestMode ? resolvedRange?.from ?? "" : parameters.get("from") ?? sampleRange.from;
   const to = mode.kind === "observed" ? mode.range.to : latestMode ? resolvedRange?.to ?? "" : parameters.get("to") ?? sampleRange.to;
   const valid = mode.kind === "observed" || (latestMode && resolvedRange !== null);
-  useEffect(() => {
-    if (!latestMode) return;
-    const controller = new AbortController(); setWindowState({ status: "loading" });
-    void fetchObservedIndexLatestWindow(controller.signal).then(response => {
-      if (!controller.signal.aborted) setWindowState({ status: "loaded", response });
-    }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setWindowState({ status: "error", message: observedIndexErrorMessage(error) });
-    });
-    return () => controller.abort();
-  }, [latestMode, windowAttempt]);
-  useEffect(() => {
-    document.title = "Tổng quan VN-Index — Dữ liệu đã lưu | MarketPulse VN";
-    if (!valid) return;
-    const id = ++requestId.current; const controller = new AbortController(); setState({ status: "loading" });
-    void fetchObservedIndexHistory({ from, to }, controller.signal).then(response => {
-      if (id === requestId.current && !controller.signal.aborted) setState({ status: "loaded", response });
-    }).catch((error: unknown) => {
-      if (id !== requestId.current || controller.signal.aborted) return;
-      setState({ status: "error", message: observedIndexErrorMessage(error), retry: !(error instanceof ObservedIndexError && error.kind === "invalid") });
-    });
-    return () => { requestId.current += 1; controller.abort(); };
-  }, [valid, from, to, attempt]);
-  const response = valid && state.status === "loaded" ? state.response : null;
+
+  const { state, retry: retryHistory } = useAsyncResource(
+    (signal) => fetchObservedIndexHistory({ from, to }, signal),
+    [valid, from, to],
+    { enabled: valid, formatError: observedIndexErrorMessage },
+  );
+  const canRetry = state.status === "error" && !(state.error instanceof ObservedIndexError && state.error.kind === "invalid");
+  const response = valid && state.status === "loaded" ? state.data : null;
   const statusText = latestMode && windowState.status === "loading" ? "Đang tìm khoảng VN-Index đã lưu mới nhất…"
     : latestMode && windowState.status === "error" ? windowState.message
       : latestMode && windowState.status === "loaded" && !resolvedRange ? "Chưa có quan sát VN-Index đã lưu."
@@ -118,12 +111,12 @@ export default function ObservedMarketOverview({ mode }: { mode: Exclude<Overvie
       </section>
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusText}</p>
       <div aria-busy={(latestMode && windowState.status === "loading") || (valid && state.status === "loading")}>
-        {latestMode && windowState.status === "error" ? <section className="state-panel error-panel overview-state" role="alert"><h2>Chưa thể xác định khoảng VN-Index đã lưu mới nhất</h2><p>{windowState.message}</p><button className="secondary-button" type="button" onClick={() => setWindowAttempt(value => value + 1)}>Thử lại khoảng mới nhất</button></section>
+        {latestMode && windowState.status === "error" ? <section className="state-panel error-panel overview-state" role="alert"><h2>Chưa thể xác định khoảng VN-Index đã lưu mới nhất</h2><p>{windowState.message}</p><button className="secondary-button" type="button" onClick={retryWindow}>Thử lại khoảng mới nhất</button></section>
           : latestMode && windowState.status === "loading" ? <section className="state-panel overview-state" role="status"><h2>Đang tìm khoảng đã lưu mới nhất…</h2><p>Đang đọc ngày có quan sát VN-Index đã lưu lớn nhất.</p></section>
-            : latestMode && windowState.status === "loaded" && !resolvedRange ? <section className="state-panel overview-state" role="status"><h2>Chưa có quan sát VN-Index đã lưu</h2><p>Chưa thể xác định khoảng ngày. Không có mức đóng cửa để hiển thị; độ đầy đủ và lịch phiên chưa xác minh.</p><button className="secondary-button" type="button" onClick={() => setWindowAttempt(value => value + 1)}>Thử lại khoảng mới nhất</button></section>
-          : mode.kind === "invalid" || state.status === "error" ? <section className="state-panel error-panel overview-state" role="alert"><h2>Chưa thể đọc dữ liệu VN-Index đã lưu</h2><p>{mode.kind === "invalid" ? mode.message : state.status === "error" ? state.message : ""}</p>{mode.kind !== "invalid" && state.status === "error" && state.retry && <button className="secondary-button" type="button" onClick={() => setAttempt(value => value + 1)}>Thử lại</button>}</section>
+            : latestMode && windowState.status === "loaded" && !resolvedRange ? <section className="state-panel overview-state" role="status"><h2>Chưa có quan sát VN-Index đã lưu</h2><p>Chưa thể xác định khoảng ngày. Không có mức đóng cửa để hiển thị; độ đầy đủ và lịch phiên chưa xác minh.</p><button className="secondary-button" type="button" onClick={retryWindow}>Thử lại khoảng mới nhất</button></section>
+          : mode.kind === "invalid" || state.status === "error" ? <section className="state-panel error-panel overview-state" role="alert"><h2>Chưa thể đọc dữ liệu VN-Index đã lưu</h2><p>{mode.kind === "invalid" ? mode.message : state.status === "error" ? state.message : ""}</p>{mode.kind !== "invalid" && canRetry && <button className="secondary-button" type="button" onClick={retryHistory}>Thử lại</button>}</section>
           : state.status === "loading" ? <section className="state-panel overview-state"><h2>Đang tải VN-Index đã lưu…</h2><p>Đang đọc các quan sát trong khoảng ngày đã chọn.</p></section>
-            : response && <><IndexSummary response={response} />{response.data.candles.length > 0 && <ObservedIndexChart candles={response.data.candles} />}<div className="overview-workspace"><div className="overview-main-column">{response.data.candles.length ? <IndexTable response={response} /> : <section className="detail-card state-panel overview-state"><h2>Không có quan sát trong khoảng đã chọn</h2><p>Chưa có mức đóng cửa để hiển thị. Độ đầy đủ chưa xác định và lịch phiên chưa xác minh.</p><Link className="detail-link" to={sampleHref}>Xem khoảng mẫu cố định 28/09–07/10/2026 →</Link><button className="secondary-button" type="button" onClick={() => setAttempt(value => value + 1)}>Tải lại</button></section>}</div><IndexSource response={response} /></div></>}
+            : response && <><IndexSummary response={response} />{response.data.candles.length > 0 && <ObservedIndexChart candles={response.data.candles} />}<div className="overview-workspace"><div className="overview-main-column">{response.data.candles.length ? <IndexTable response={response} /> : <section className="detail-card state-panel overview-state"><h2>Không có quan sát trong khoảng đã chọn</h2><p>Chưa có mức đóng cửa để hiển thị. Độ đầy đủ chưa xác định và lịch phiên chưa xác minh.</p><Link className="detail-link" to={sampleHref}>Xem khoảng mẫu cố định 28/09–07/10/2026 →</Link><button className="secondary-button" type="button" onClick={retryHistory}>Tải lại</button></section>}</div><IndexSource response={response} /></div></>}
       </div>
       {mode.kind !== "invalid" && <ObservedHotBasket />}
       <section className="detail-card overview-search-card" aria-labelledby="observed-index-search-heading"><div><p className="eyebrow">Điều hướng tra cứu</p><h2 id="observed-index-search-heading">Tra cứu cổ phiếu</h2><p className="small muted">Tìm kiếm trong danh mục cổ phiếu observed và mở chi tiết dữ liệu đã lưu.</p></div><Link className="detail-link" to={searchRootHref("observed")}>Mở trang tra cứu <span aria-hidden="true">→</span></Link></section>

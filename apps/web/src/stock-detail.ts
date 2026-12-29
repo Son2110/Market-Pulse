@@ -1,4 +1,5 @@
 import type { SearchResult } from "./stock-search.js";
+import { fetchJson } from "./lib/http-client.js";
 
 export interface DailyCandle {
   assetId: string;
@@ -157,25 +158,18 @@ export class DetailError extends Error {
 export async function fetchHistory(symbol: string, signal: AbortSignal, request: typeof fetch = fetch, timeoutMs = 10_000): Promise<HistoryResponse> {
   const normalized = normalizeSymbol(symbol);
   if (!normalized) throw new DetailError("invalid");
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await request(`/api/assets/${encodeURIComponent(normalized)}/history`, {
-      signal: AbortSignal.any([signal, timeout.signal]), cache: "no-store", headers: { Accept: "application/json" },
-    });
-    if (response.status === 400) throw new DetailError("invalid");
-    if (response.status === 404) throw new DetailError("unknown");
-    if (!response.ok) throw new DetailError("unavailable");
-    let body: unknown;
-    try { body = await response.json(); } catch { throw new DetailError("response"); }
-    if (!isHistoryResponse(body, normalized)) throw new DetailError("response");
-    return body;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    if (timeout.signal.aborted) throw new DetailError("timeout");
-    if (error instanceof DetailError) throw error;
-    throw new DetailError("network");
-  } finally { clearTimeout(timer); }
+  return fetchJson<HistoryResponse, DetailError>({
+    url: `/api/assets/${encodeURIComponent(normalized)}/history`,
+    signal,
+    request,
+    timeoutMs,
+    mapStatusError: (status) => new DetailError(status === 400 ? "invalid" : status === 404 ? "unknown" : "unavailable"),
+    parseError: () => new DetailError("response"),
+    timeoutError: () => new DetailError("timeout"),
+    networkError: () => new DetailError("network"),
+    isDomainError: (error): error is DetailError => error instanceof DetailError,
+    guard: (body) => isHistoryResponse(body, normalized),
+  });
 }
 
 export function detailErrorMessage(error: unknown): string {

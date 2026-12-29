@@ -46,3 +46,14 @@ flowchart LR
 
 - **Quyết định:** Chọn **incremental modular monolith** với 2 tiến trình Node.js và collector Python tách biệt. Phù hợp với quy mô phát triển tuần tự, dùng chung contract lineage và outbox/revision stores mà không tốn chi phí phân tán của microservices.
 - **Đánh đổi đã chấp nhận:** Rate limiter auth (`auth.ts`) hiện giữ in-process; chỉ chuyển sang Redis-backed khi scale nhiều hơn 1 API replica. Các nhánh classification/persistence tách biệt theo family (`fixture-market`, `observed-candle`, `synthetic-gold`) thay vì trừu tượng hóa chung làm mờ quy tắc revision.
+
+## 5. Design Patterns áp dụng (BE + FE)
+
+- **Backend — Ports & Adapters (Repository Pattern) + shared HTTP read helper (PR #89):**
+  - Domain services (`ObservedSearchService`, `ObservedHistoryService`, `GoldReadService`) phụ thuộc vào **Repository Port** (`ObservedMarketRepository`, `GoldReadRepository`) thay vì trực tiếp `mongodb.Db`; constructor vẫn nhận `Db | Repository` để giữ tương thích ngược.
+  - Adapter MongoDB (`MongoObservedMarketRepository`, `MongoGoldReadRepository`) đóng gói toàn bộ `projection`, `hint`, `maxTimeMS`, `timeoutMS`, `allowDiskUse: false`, `$facet` và `cursor.close` trong `finally`. Unit test (`apps/api/tests/ports-and-adapters.test.ts`) dùng in-memory fake sạch thay vì mock `Db`.
+  - Shared helper `apps/api/src/platform/http/no-store-handler.ts` (`setNoStore`, `handleReadyRead`) chuẩn hóa `Cache-Control: no-store`, `isReady()`, mapping `404` và lỗi `503` đã làm sạch.
+- **Frontend — Typed HTTP Gateway (Template Method) + Custom Hook State Machine:**
+  - `apps/web/src/lib/http-client.ts` (`fetchJson<T, E>`) đóng khung quy trình bất biến: timeout `AbortController`, `AbortSignal.any`, `cache: "no-store"`, parse JSON, runtime contract guard và map lỗi an toàn cho toàn bộ 6 API client (`news`, `gold-quotes`, `stock-search`, `stock-detail`, `observed-detail`, `observed-market-overview`).
+  - `apps/web/src/hooks/useAsyncResource.ts` (`AsyncResourceState<T>` + `useAsyncResource`) hợp nhất `loading | loaded | error`, `AbortController` cleanup, `requestId` guard an toàn với React `<StrictMode>` và `retry()` trên `NewsPage`, `ObservedHotBasket`, `MarketOverview`, `ObservedMarketOverview`.
+- **Chủ động không dùng Strategy gộp `fixture` và `observed`:** `fixture` (v1, kiểu `number`, dữ liệu mẫu) và `observed` (v2, chuỗi thập phân `string` + `BigInt`, dữ liệu thật) được tách riêng có chủ đích để ngăn fallback âm thầm và bảo toàn ranh giới trung thực dữ liệu.

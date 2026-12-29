@@ -1,16 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import SiteHeader from "./SiteHeader.js";
+import { useAsyncResource } from "./hooks/useAsyncResource.js";
 import { DEFAULT_MARKET_SOURCE } from "./market-source.js";
 import { detailHref } from "./observed-detail.js";
 import { overviewHref } from "./observed-market-overview.js";
-import { fetchNews, newsErrorMessage, type NewsResponse } from "./news.js";
+import { fetchNews, newsErrorMessage } from "./news.js";
 import "./news.css";
-
-type LoadState =
-  | { status: "loading" }
-  | { status: "loaded"; response: NewsResponse }
-  | { status: "error"; message: string };
 
 const SYMBOL_FILTERS = ["", "VNINDEX", "FPT", "VCB", "HPG", "SSI", "VNM", "SHS"] as const;
 
@@ -35,34 +31,27 @@ export default function NewsPage() {
   const [q, setQ] = useState("");
   const [symbol, setSymbol] = useState<string>("");
   const [source, setSource] = useState<string>("");
-  const [attempt, setAttempt] = useState(0);
   const [knownSources, setKnownSources] = useState<string[]>([]);
-  const [state, setState] = useState<LoadState>({ status: "loading" });
 
   useEffect(() => {
     document.title = "Tin tức thời sự (link-only) | MarketPulse VN";
   }, []);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: "loading" });
-    void fetchNews(
+  const { state, retry } = useAsyncResource(
+    (signal) => fetchNews(
       {
         symbol: symbol || undefined,
         source: source || undefined,
         q: q || undefined,
       },
-      controller.signal,
-    ).then(response => {
-      if (controller.signal.aborted) return;
-      setKnownSources(response.metadata.sources);
-      setState({ status: "loaded", response });
-    }).catch((error: unknown) => {
-      if (controller.signal.aborted) return;
-      setState({ status: "error", message: newsErrorMessage(error) });
-    });
-    return () => controller.abort();
-  }, [symbol, source, q, attempt]);
+      signal,
+    ),
+    [symbol, source, q],
+    {
+      formatError: newsErrorMessage,
+      onSuccess: (response) => setKnownSources(response.metadata.sources),
+    },
+  );
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -156,7 +145,7 @@ export default function NewsPage() {
         <div className="detail-section-heading">
           <h2 id="news-list-heading">Danh sách tiêu đề</h2>
           {state.status === "loaded" && (
-            <span className="observation-count">{state.response.metadata.count}/{state.response.metadata.total} tin</span>
+            <span className="observation-count">{state.data.metadata.count}/{state.data.metadata.total} tin</span>
           )}
         </div>
 
@@ -165,10 +154,10 @@ export default function NewsPage() {
           <div className="state-panel error-panel" role="alert">
             <h3>Chưa thể tải tin tức</h3>
             <p>{state.message}</p>
-            <button type="button" className="secondary-button" onClick={() => setAttempt(value => value + 1)}>Thử lại</button>
+            <button type="button" className="secondary-button" onClick={retry}>Thử lại</button>
           </div>
         )}
-        {state.status === "loaded" && state.response.data.length === 0 && (
+        {state.status === "loaded" && state.data.data.length === 0 && (
           <div className="state-panel" role="status">
             <h3>Chưa tìm thấy tin khớp bộ lọc</h3>
             <p className="small muted">Thử đổi từ khóa, mã cổ phiếu hoặc nguồn tin.</p>
@@ -177,9 +166,9 @@ export default function NewsPage() {
             )}
           </div>
         )}
-        {state.status === "loaded" && state.response.data.length > 0 && (
+        {state.status === "loaded" && state.data.data.length > 0 && (
           <ul className="news-list">
-            {state.response.data.map(item => (
+            {state.data.data.map(item => (
               <li key={item.id} className="news-item">
                 <a className="news-title-link" href={item.canonicalUrl} target="_blank" rel="noopener noreferrer">
                   {item.title}
