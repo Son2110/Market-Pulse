@@ -17,6 +17,7 @@ import {
 import { watchlistName, type WatchlistMutation } from "./watchlist-api.js";
 import { closingSummary, type HistoryResponse } from "./stock-detail.js";
 import SiteHeader from "./SiteHeader.js";
+import RealtimeWatchlistPanel from "./RealtimeWatchlistPanel.js";
 
 export function isWatchlistsRoute(pathname: string): boolean { return pathname === "/watchlists" || pathname === "/watchlists/"; }
 const number = (value: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(value);
@@ -159,5 +160,8 @@ function WatchlistView({ source }: { source: "fixture" | "observed" }) {
           <p className="wl-footnote small muted">{observed ? "Giá đóng cửa của các cổ phiếu trong danh mục observed giữ nguyên chuỗi thập phân từ quan sát đã lưu ở ngày giao dịch hợp lệ lớn nhất của từng mã; giá cổ phiếu điều chỉnh tổng lợi nhuận theo KBS (làm tròn VND); thay đổi được tính so với quan sát liền trước đã lưu (nếu có) và khối lượng tính bằng cổ phiếu (chưa tách khớp lệnh/thỏa thuận) khi nguồn cung cấp. Nguồn: KBS (vnstock) · tiền tệ/đơn vị: VND · múi giờ tài sản: Asia/Ho_Chi_Minh (UTC+7) · độ mới và độ đầy đủ chưa xác định · lịch phiên chưa xác minh. Nhãn nguồn không có múi giờ; thời điểm thu thập giữ múi giờ gốc và không phải market as-of. Các mã ngoài phạm vi danh mục cổ phiếu observed không chuyển sang dữ liệu minh họa." : "Thay đổi so với quan sát có sẵn trước đó, chưa xác nhận là phiên giao dịch trước. Nguồn: marketpulse-fixture · tiền tệ/đơn vị: VND · múi giờ: Asia/Ho_Chi_Minh (UTC+7) · độ mới chưa xác định · lịch phiên chưa xác minh. Cơ sở điều chỉnh được ghi theo từng mã; không có giá realtime."}</p>
         </>}
       </section>
+      {ready && list && auth.session?.token && (
+        <RealtimeWatchlistPanel token={auth.session.token} symbols={list.symbols} />
+      )}
     </main><footer className="site-footer"><div><span className="footer-brand">MarketPulse VN</span><p>Thông tin chỉ phục vụ minh họa và nghiên cứu, không phải lời khuyên đầu tư.</p></div></footer></div>;
 }
