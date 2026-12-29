@@ -25,7 +25,7 @@
     "test:e2e:harness": "node --import tsx --test tests/e2e/runner-regressions.test.ts"
   },
   "devDependencies": {
-    "@playwright/test": "1.64.0",
+    "@playwright/test": "1.66.1",
     "@types/node": "22.19.21",
     "eslint": "9.39.5",
     "tsx": "4.23.15",
