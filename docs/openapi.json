@@ -19,6 +19,7 @@
     { "name": "Observed Market" },
     { "name": "Gold (Synthetic)" },
     { "name": "News (Link-Only)" },
+    { "name": "Realtime & Alerts" },
     { "name": "Internal Ingestion" }
   ],
   "components": {
@@ -400,6 +401,93 @@
         "responses": {
           "200": { "description": "Link-only news catalog entries with metadata." },
           "400": { "description": "Invalid query parameter." }
+        }
+      }
+    },
+    "/api/realtime/ticket": {
+      "post": {
+        "tags": ["Realtime & Alerts"],
+        "summary": "Issue a single-use 30s WebSocket authentication ticket (consumed atomically via Redis GETDEL).",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": { "description": "One-time WebSocket ticket issued." },
+          "401": { "description": "Unauthorized." },
+          "404": { "description": "Realtime stream disabled." },
+          "503": { "description": "Redis or auth unavailable." }
+        }
+      }
+    },
+    "/api/realtime/ticks/{symbol}": {
+      "get": {
+        "tags": ["Realtime & Alerts"],
+        "summary": "Read recent synthetic stream ticks from MongoDB 8.0 Time Series collection.",
+        "parameters": [
+          { "name": "symbol", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[A-Za-z0-9]{1,12}$" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 60 } },
+          { "name": "windowMinutes", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 1440, "default": 60 } }
+        ],
+        "responses": {
+          "200": { "description": "Recent synthetic ticks with provenance metadata." },
+          "400": { "description": "Invalid symbol or query." },
+          "404": { "description": "Realtime stream disabled." },
+          "503": { "description": "Time-series store unavailable." }
+        }
+      }
+    },
+    "/api/alerts": {
+      "get": {
+        "tags": ["Realtime & Alerts"],
+        "summary": "List threshold price alert rules owned by the authenticated user.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "User alert rules." },
+          "401": { "description": "Unauthorized." }
+        }
+      },
+      "post": {
+        "tags": ["Realtime & Alerts"],
+        "summary": "Create a threshold price alert rule (max 20 rules per user).",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Alert rule created." },
+          "400": { "description": "Invalid rule payload." },
+          "409": { "description": "alert_limit_reached (max 20)." }
+        }
+      }
+    },
+    "/api/alerts/events": {
+      "get": {
+        "tags": ["Realtime & Alerts"],
+        "summary": "List triggered alert events for the authenticated user (30-day TTL).",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 30 } }
+        ],
+        "responses": {
+          "200": { "description": "Triggered alert events." },
+          "401": { "description": "Unauthorized." }
+        }
+      }
+    },
+    "/api/alerts/{id}": {
+      "patch": {
+        "tags": ["Realtime & Alerts"],
+        "summary": "Toggle or update a threshold price alert rule owned by the authenticated user.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-fA-F0-9]{24}$" } }],
+        "responses": {
+          "200": { "description": "Alert rule updated." },
+          "404": { "description": "Rule not found." }
+        }
+      },
+      "delete": {
+        "tags": ["Realtime & Alerts"],
+        "summary": "Delete a threshold price alert rule owned by the authenticated user.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-fA-F0-9]{24}$" } }],
+        "responses": {
+          "204": { "description": "Alert rule deleted." },
+          "404": { "description": "Rule not found." }
         }
       }
     },

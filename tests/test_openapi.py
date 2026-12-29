@@ -32,6 +32,11 @@ REQUIRED_PATHS = {
     "/api/gold/quotes/latest",
     "/api/gold/quotes/history",
     "/api/news",
+    "/api/realtime/ticket",
+    "/api/realtime/ticks/{symbol}",
+    "/api/alerts",
+    "/api/alerts/events",
+    "/api/alerts/{id}",
     "/internal/ingestion/deliveries",
     "/internal/ingestion/deliveries/{id}",
 }

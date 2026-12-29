@@ -19,6 +19,9 @@
 | `gold_quote_revisions` | 64-hex SHA-256 | `{ snapshotId: 1, contentDigest: 1 }` (`unique`, `snapshot_content_revision`) | `$jsonSchema` (`strict`/`error`, `additionalProperties: false`) | Insert bất biến cho mỗi revision |
 | `gold_quote_snapshots` | 64-hex `snapshotId` | `{ assetId: 1, "record.time.referenceDate": 1 }` (`asset_reference_history`) | `$jsonSchema` (`strict`/`error`, `additionalProperties: false`) | Aggregation `$match` + `$facet` (`maxTimeMS: 1000`, `allowDiskUse: false`) |
 | `gold_quotes_latest` | 64-hex `assetId` | — | `$jsonSchema` (`strict`/`error`, `additionalProperties: false`) | Aggregation `$match` + `$facet` (`maxTimeMS: 1000`, `allowDiskUse: false`) |
+| `realtime_price_ticks` *(Time Series)* | auto | `{ "meta.symbol": 1, ts: -1 }` (`symbol_ts_desc`), `expireAfterSeconds: 604800` (7 ngày) | Native MongoDB 8.0 Time Series (`timeField: "ts"`, `metaField: "meta"`, `granularity: "seconds"`) | Micro-batch `insertMany({ ordered: false })`; đọc cửa sổ gần nhất `sort({ ts: -1 }).limit(<=200)` |
+| `alert_rules` | `ObjectId` | `{ userId: 1, createdAt: -1 }` (`user_created_desc`), `{ enabled: 1, symbol: 1 }` (`enabled_symbol`) | App-level (`alerts-router.ts`) | Tối đa 20 quy tắc/user, ngưỡng thập phân dương chính xác (`above`/`below`), `lastSide` cho edge-crossing |
+| `alert_events` | `ObjectId` | `{ userId: 1, triggeredAt: -1 }` (`user_triggered_desc`), `{ triggeredAt: 1 }` (`expireAfterSeconds: 2592000`, TTL 30 ngày) | App-level (`alert-engine.ts`) | Lưu sự kiện cảnh báo đã kích hoạt sau cooldown + quota rate-limit |
 
 *Ghi chú:* Các truy vấn đọc observed có giới hạn `DEPENDENCY_TIMEOUT_MS` (mặc định `1000 ms`).
 

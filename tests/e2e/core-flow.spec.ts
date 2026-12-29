@@ -912,3 +912,27 @@ test("link-only market news page filters by symbol, query, preserves external li
   await expect(listItems).toHaveCount(1);
   await noOverflow(page);
 });
+
+test("realtime watchlist panel renders synthetic stream label and supports alert rule CRUD", async ({ page }) => {
+  await register(page);
+  await page.goto("/watchlists");
+  await page.getByLabel("Tên danh sách mới", { exact: true }).fill("Realtime Demo");
+  await page.getByRole("button", { name: "Tạo danh sách", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Realtime Demo", exact: true })).toBeVisible();
+
+  await page.getByLabel("Mã hoặc tên doanh nghiệp", { exact: true }).fill("FPT");
+  await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
+  await page.getByRole("button", { name: "Thêm FPT", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Theo dõi thời gian thực & cảnh báo giá", exact: true })).toBeVisible();
+  await expect(page.getByText("SYNTHETIC REAL-TIME STREAM — NOT LIVE MARKET DATA", { exact: true })).toBeVisible();
+  await noOverflow(page);
+
+  await page.getByRole("button", { name: "Tạo cảnh báo", exact: true }).click();
+  await expect(page.getByText("Đã tạo cảnh báo FPT", { exact: false })).toBeVisible();
+  await expect(page.locator(".rt-rule-item")).toHaveCount(1);
+  await page.getByRole("button", { name: "Tạm dừng", exact: true }).click();
+  await expect(page.locator(".rt-rule-item").first()).toContainText("Tạm dừng");
+  await page.getByRole("button", { name: "Xóa", exact: true }).click();
+  await expect(page.locator(".rt-rule-item")).toHaveCount(0);
+  await noOverflow(page);
+});

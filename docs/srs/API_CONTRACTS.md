@@ -76,3 +76,16 @@
 |---|---|---|---|
 | `POST` | `/internal/ingestion/deliveries` | Bearer `INGESTION_SECRET` | Tiếp nhận payload v1 (`fixture`), v2 (`observed`), hoặc `gold-quotes-v1`; kiểm tra RFC 8785 `payloadDigest`, lưu outbox và trả `202` (hoặc `409` nếu xung đột digest). |
 | `GET` | `/internal/ingestion/deliveries/:id` | Bearer `INGESTION_SECRET` | Truy vấn receipt theo `deliveryId` (`^[a-zA-Z0-9_-]{1,100}$`). |
+
+### Event-Driven Real-Time & Threshold Alerts (`REALTIME_STREAM_ENABLED=true`)
+
+| Method | Path | Auth | Mô tả |
+|---|---|---|---|
+| `POST` | `/api/realtime/ticket` | Bearer token | Cấp WebSocket ticket dùng 1 lần (SHA-256 hash, Redis TTL 30s, tiêu thụ nguyên tử qua `GETDEL`). |
+| `GET` | `/api/realtime/ticks/:symbol` | Public | Đọc tick thời gian thực mô phỏng từ MongoDB 8.0 Time Series (`limit` 1..200, `windowMinutes` 1..1440). |
+| `WS` | `/ws?ticket=<ticket>` | One-time ticket | Luồng đẩy `tick`/`alert` qua Redis Pub/Sub (max 5 socket/user, heartbeat 30s, backpressure 64 KB / 256 KB). |
+| `GET` | `/api/alerts` | Bearer token | Liệt kê các quy tắc cảnh báo ngưỡng giá của user. |
+| `GET` | `/api/alerts/events` | Bearer token | Lịch sử cảnh báo đã kích hoạt (`limit` 1..100, TTL 30 ngày). |
+| `POST` | `/api/alerts` | Bearer token | Tạo quy tắc (`symbol`, `condition`, `thresholdPrice`, `cooldownSeconds`; tối đa 20 rule/user `409`). |
+| `PATCH` | `/api/alerts/:id` | Bearer token | Bật/tắt hoặc sửa ngưỡng/cooldown của quy tắc thuộc user. |
+| `DELETE` | `/api/alerts/:id` | Bearer token | Xóa quy tắc cảnh báo (`204`). |

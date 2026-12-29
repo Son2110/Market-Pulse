@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/Python-3.12-3776AB.svg" alt="Python 3.12">
 </p>
 
-> **Project status · 27/12/2026:** Core phases 1–7B are merged on `main` (PRs #57–#74), including the modular monolith refactor, `@marketpulse/contracts`, multi-symbol EOD collector runner, VN30 breadth/movers analytics, ranked observed search, `react-router` v7 SPA with runtime `DEFAULT_MARKET_SOURCE`, multi-stage non-root Docker Compose stack, feature-flagged synthetic Gold Quotes (`/gold`), link-only Market News (`/news`), and opt-in `scheduler` profile. Bounded local real-data acceptance is recorded in [REAL_DATA_CORE_AUDIT.md](docs/REAL_DATA_CORE_AUDIT.md). Per the [26/10/2026 scope amendment](docs/PRD.md), the entire **AI/ML price-forecast (P5)** scope is cancelled.
+> **Project status · 29/12/2026:** Core phases 1–8 are merged on `main`, including the modular monolith refactor, `@marketpulse/contracts`, BE Ports & Adapters + FE `fetchJson`/`useAsyncResource`, VN30 breadth/movers analytics, ranked observed search, `react-router` v7 SPA, multi-stage non-root Docker Compose stack, synthetic Gold Quotes (`/gold`), link-only Market News (`/news`), opt-in `scheduler` profile, and **Event-Driven Real-Time Watchlist & Threshold Alerts** (WebSockets `ws`, Redis Streams + Pub/Sub, MongoDB 8.0 Native Time Series, anti-storm cooldown + rate limiting). Bounded local real-data acceptance is recorded in [REAL_DATA_CORE_AUDIT.md](docs/REAL_DATA_CORE_AUDIT.md). Per the [26/10/2026 scope amendment](docs/PRD.md), the entire **AI/ML price-forecast (P5)** scope is cancelled.
 
 MarketPulse VN brings Vietnamese equities, market indices, synthetic gold benchmarks, watchlists, and link-only financial news into one traceable research workflow. Every market figure carries explicit provenance (`source`, currency/unit, `Asia/Ho_Chi_Minh` timezone, `sourceAsOf` vs `collectedAt`, and `freshness`), and nearby news is presented strictly as context — never as causation or investment advice.
 
@@ -38,7 +38,7 @@ Captured locally with Playwright against the synthetic `fixture` demo stack (no 
 | `/` | **Stock Search** | Default `fixture` (10 equities) or opt-in `?source=observed` (33 registered equities with `hasData` flag). Exact → prefix → substring/alias ranking (`hasData: true` first), exchange/`hasData` filters, and `localStorage`-safe recent searches (cap 5/source). |
 | `/stocks/:symbol` | **Stock Detail & Chart** | SVG daily closing-price chart preserving weekend/missing gaps, exact decimal OHLC strings, `Volume` (`shares`), exact `BigInt` `change`/`change%`, and `ObservedCollectionStatus` diagnostics on observed mode. |
 | `/market` | **VN-Index & VN30 Overview** | SVG VN-Index chart plus single-batch `/api/observed/assets/latest` snapshot: **VN30 basket breadth** (with mixed-date warning), **Top 5 Movers** (gainers/losers/volume via `BigInt`), and a WAI-ARIA multi-column sortable table. |
-| `/watchlists` | **Private Watchlists** | Authenticated per-user list (10 fixture ∪ 33 registry equities, max 10 symbols), observed summary strip, exact-`BigInt` client-side sorting, reload persistence, and empty-state CTA to `/market`. |
+| `/watchlists` | **Real-Time Watchlists & Alerts** | Authenticated per-user list (max 10 symbols), observed summary strip, exact-`BigInt` sorting, **live synthetic tick stream over WebSocket (`/ws`)**, inline SVG sparklines from MongoDB 8.0 Time Series, and **threshold price alerts** (`above`/`below`, cooldown, anti-storm rate limiting). |
 | `/news` | **Link-Only Market News** | Synthetic Vietnamese market news feed (`GET /api/news`) strictly limited to metadata (`title`, `sourceName`, HTTPS `canonicalUrl`, `publishedAt`, `relatedSymbols`) — **zero full-text/body storage** — with accent-insensitive search and symbol/source filters. |
 | `/gold` | **Synthetic Gold Quotes** | Feature-flagged behind `GOLD_READS_ENABLED=false` (returns `404` when off). Unit toggle (`vnd_per_tael` / `vnd_per_chi`), `spread_inverted` warning, bounded 32-day history panel, and explicit `SYNTHETIC FIXTURE` labeling. |
 | `/account` | **Local Auth** | `scrypt` password hashing, SHA-256 session tokens with MongoDB TTL, per-route rate limiting, and tab-scoped session storage. |
@@ -49,7 +49,8 @@ Captured locally with Playwright against the synthetic `fixture` demo stack (no 
 - **Durable, Idempotent Ingestion Pipeline:** Internal ingestion (`POST /internal/ingestion/deliveries`) writes outbox records to MongoDB, dispatches via Redis 7.4 / BullMQ, and reconciles revisions in a separate worker process with deterministic winning precedence, idempotent replay, and a 90-day partial TTL on terminal deliveries.
 - **Exact Numeric & Provenance Discipline:** Price deltas and mover rankings use exact decimal strings and `BigInt` arithmetic (no floating-point rounding drift). Returns are withheld whenever `adjustmentBasis` is `"unknown"` or `"not_applicable"`. Missing observations stay blank rather than interpolated.
 - **Resilient Startup, Observability & Non-Root Containers:** Multi-stage Dockerfiles run as non-root users (`api`/`worker` uid `1000`, `web` Nginx uid `101` serving runtime `/env-config.js`, `collector` uid `10001`). API adds `X-Request-Id` correlation, redacted structured JSON access logs, zero-dependency Prometheus `/metrics`, strict `/health/ready` vs fixture-surviving `/health/read-ready`, `/health/capabilities`, and fail-closed `DEFAULT_MARKET_SOURCE=observed` checks.
-- **Automated Quality Gates:** ESLint (`--max-warnings=0`), TypeScript strict typecheck, **270** Node/TSX unit tests, Python contract, collector & OpenAPI checks, Docker Compose build + Nginx runtime fail-closed smoke tests, A4 dependency recovery integration tests, and Playwright E2E coverage at both `1440px` desktop and `320px` mobile viewports.
+- **Event-Driven Real-Time Engine:** Hybrid **Redis Streams** (`mp:ticks:stream`, `XREADGROUP`/`XACK`, `MAXLEN ~ 10000`) + **Redis Pub/Sub** fan-out, **MongoDB 8.0 Native Time Series** (`realtime_price_ticks`, 7-day TTL), **edge-triggered threshold alerts** (`SET NX EX` cooldown + per-user sliding-minute cap), and **`ws@8.23.4` WebSocket Gateway** secured by single-use `GETDEL` tickets, 30s heartbeat, and `bufferedAmount` backpressure shedding (`64 KB` / `256 KB`).
+- **Automated Quality Gates:** ESLint (`--max-warnings=0`), TypeScript strict typecheck, **279** Node/TSX unit tests, Python contract, collector & OpenAPI checks, Docker Compose build + Nginx `/ws` & runtime fail-closed smoke tests, A4 dependency recovery + real MongoDB 8.0/Redis 7.4/WS integration tests, and Playwright E2E coverage at both `1440px` desktop and `320px` mobile viewports.
 
 ## 1-Minute Local Demo
 
@@ -85,13 +86,14 @@ docker compose --profile scheduler run --rm scheduler
 
 ```mermaid
 flowchart LR
-  Web["React 19 + react-router v7<br/>Nginx (uid 101) + /env-config.js"] --> API["Express API (uid 1000)<br/>6 domain barrels + feature flags"]
+  Web["React 19 + react-router v7<br/>Nginx (uid 101) + /env-config.js + /ws"] --> API["Express API + ws Gateway (uid 1000)<br/>7 domain barrels + GETDEL tickets"]
   Fixture["Packaged synthetic fixtures<br/>market + link-only news"] --> API
-  API --> Mongo["MongoDB 8.0<br/>outbox, revisions, watchlists, auth, gold"]
-  API --> Redis["Redis 7.4 / BullMQ<br/>job transport"]
+  API --> Mongo["MongoDB 8.0<br/>ordinary collections + Time Series (7d TTL)"]
+  API --> Redis["Redis 7.4<br/>BullMQ + Streams + Pub/Sub"]
   Collector["Python 3.12 collector (uid 10001)<br/>fixture CLI / opt-in eod_cli"] -->|authenticated ingestion| API
-  Redis --> Worker["Node worker (uid 1000)<br/>reconcile outbox & revisions"]
-  Worker --> Mongo
+  Redis --> Worker["Node worker (uid 1000)<br/>outbox + Stream consumer + Alert Engine"]
+  Worker -->|micro-batch ticks & alerts| Mongo
+  Worker -->|Pub/Sub fan-out| Redis
 ```
 
 Read the active architecture and schema references in [docs/srs/ARCHITECTURE.md](docs/srs/ARCHITECTURE.md), [docs/srs/DATABASE.md](docs/srs/DATABASE.md), and [docs/srs/API_CONTRACTS.md](docs/srs/API_CONTRACTS.md).
