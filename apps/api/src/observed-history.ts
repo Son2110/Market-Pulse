@@ -1,8 +1,10 @@
 import type { ObservedLatestBatch } from "@marketpulse/contracts/observed";
 import { Router, type ErrorRequestHandler } from "express";
 import type { Db, Document } from "mongodb";
-import { latestObservedRange, observedAssetProjection, observedCandleProjection, observedHistoryResponse, observedLatestBatchResponse, parseObservedHistoryQuery, parseObservedLatestQuery, validatedObservedAsset, type ObservedHistoryRange, type ObservedHistoryResponse, type ObservedLatestWindowResponse } from "./observed-history-contract.js";
-import { observedCollectionStatusResponse, observedDeliveryStatusProjection, selectedDeliveryId, type ObservedCollectionStatusResponse } from "./observed-collection-status-contract.js";
+import { latestObservedRange, observedHistoryResponse, observedLatestBatchResponse, parseObservedHistoryQuery, parseObservedLatestQuery, validatedObservedAsset, type ObservedHistoryRange, type ObservedHistoryResponse, type ObservedLatestWindowResponse } from "./observed-history-contract.js";
+import { observedCollectionStatusResponse, selectedDeliveryId, type ObservedCollectionStatusResponse } from "./observed-collection-status-contract.js";
+import { isObservedMarketRepository, MongoObservedMarketRepository, type ObservedMarketRepository } from "./modules/market/observed-repository.js";
+import { handleReadyRead, setNoStore } from "./platform/http/no-store-handler.js";
 import { DependencyTimeoutError, withinTimeout } from "./platform/health/dependency-probes.js";
 import { DEFAULT_SYMBOL_REGISTRY, type SymbolRegistry } from "./symbol-registry.js";
 
@@ -14,11 +16,14 @@ export interface ObservedHistoryReader {
 }
 
 export class ObservedHistoryService implements ObservedHistoryReader {
+  private readonly repository: ObservedMarketRepository;
   constructor(
-    private readonly db: Db,
+    source: Db | ObservedMarketRepository,
     private readonly timeoutMs = 1000,
     private readonly registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY,
-  ) {}
+  ) {
+    this.repository = isObservedMarketRepository(source) ? source : new MongoObservedMarketRepository(source);
+  }
   /** Discovers the latest 30-calendar-day stored trading window for a registered observed symbol. */
   async latestWindow(symbol = "FPT"): Promise<ObservedLatestWindowResponse | null> {
     const normalized = symbol.toUpperCase();
@@ -33,22 +38,17 @@ export class ObservedHistoryService implements ObservedHistoryReader {
     };
     return withinTimeout(async () => {
       // CSOT also bounds selection and pool checkout; both reads share one deadline.
-      const assetTimeout = remainingMs();
-      const asset = await this.db.collection<Document & { _id: string }>("observed_assets")
-        .findOne({ _id: assetId }, { projection: observedAssetProjection, maxTimeMS: assetTimeout, timeoutMS: assetTimeout });
+      const asset = await this.repository.findAssetById(assetId, { timeoutMs: remainingMs(), deadlineMs: deadline });
       remainingMs();
       if (!asset) return null;
       const data = validatedObservedAsset(normalized, asset, this.registry);
-      const candleTimeout = remainingMs();
-      const cursor = this.db.collection("observed_candles_latest").find({
-        "record.assetId": assetId, "record.source.provider": "KBS", "record.interval": "1d", "record.adjustmentBasis": adjustmentBasis,
-      }, { projection: observedCandleProjection, maxTimeMS: candleTimeout, timeoutMS: candleTimeout, timeoutMode: "cursorLifetime", hint: "asset_daily_history" })
-        .sort({ "record.tradingDate": -1 }).limit(1);
-      let rows: Document[];
-      try { rows = await cursor.toArray(); }
-      finally { await cursor.close({ timeoutMS: Math.max(1, Math.floor(deadline - performance.now())) }); }
+      const latestCandle = await this.repository.findLatestCandle(
+        { assetId, adjustmentBasis },
+        { timeoutMs: remainingMs(), deadlineMs: deadline, useCursorLifetime: true },
+      );
       remainingMs();
-      const date: unknown = rows[0]?.record?.tradingDate;
+      const rows = latestCandle ? [latestCandle] : [];
+      const date: unknown = latestCandle?.record?.tradingDate;
       const range = rows.length ? latestObservedRange(typeof date === "string" ? date : "") : null;
       if (range) observedHistoryResponse(normalized, range, asset, rows, this.registry);
       return { data, meta: { status: range ? "available" : "no_data", provider: "KBS", interval: "1d", latestTradingDate: range?.to ?? null,
@@ -69,29 +69,20 @@ export class ObservedHistoryService implements ObservedHistoryReader {
       return remaining;
     };
     return withinTimeout(async () => {
-      const assetTimeout = remainingMs();
-      const assetCursor = this.db.collection<Document & { _id: string }>("observed_assets")
-        .find({ _id: { $in: assetIds } }, { projection: { ...observedAssetProjection, _id: 1 }, maxTimeMS: assetTimeout, timeoutMS: assetTimeout, timeoutMode: "cursorLifetime", singleBatch: true })
-        .limit(assetIds.length);
-      let assetDocs: (Document & { _id: string })[];
-      try { assetDocs = await assetCursor.toArray(); }
-      finally { await assetCursor.close({ timeoutMS: Math.max(1, Math.floor(deadline - performance.now())) }); }
+      const assetDocs = await this.repository.findAssetsByIds(assetIds, {
+        timeoutMs: remainingMs(),
+        deadlineMs: deadline,
+        useCursorLifetime: true,
+      });
       remainingMs();
       const assetsById = new Map<string, Document>(assetDocs.map(doc => [doc._id, doc]));
       const candlesByAssetId = new Map<string, Document[]>();
       if (assetIds.length > 0) {
-        const candleTimeout = remainingMs();
-        const cursor = this.db.collection("observed_candles_latest").aggregate([
-          { $match: { "record.assetId": { $in: assetIds }, "record.source.provider": "KBS", "record.interval": "1d", "record.adjustmentBasis": "total_return_adjusted" } },
-          { $sort: { "record.assetId": -1, "record.tradingDate": -1 } },
-          { $group: { _id: "$record.assetId", docs: { $topN: { n: 2, sortBy: { "record.tradingDate": -1 }, output: "$$ROOT" } } } },
-          { $unwind: "$docs" },
-          { $replaceRoot: { newRoot: "$docs" } },
-          { $project: observedCandleProjection },
-        ], { maxTimeMS: candleTimeout, timeoutMS: candleTimeout, hint: "asset_daily_history", allowDiskUse: false });
-        let rows: Document[];
-        try { rows = await cursor.toArray(); }
-        finally { await cursor.close({ timeoutMS: Math.max(1, Math.floor(deadline - performance.now())) }); }
+        const rows = await this.repository.findLatestBatchCandles(assetIds, {
+          timeoutMs: remainingMs(),
+          deadlineMs: deadline,
+          useCursorLifetime: true,
+        });
         remainingMs();
         for (const row of rows) {
           const assetId = typeof row.record === "object" && row.record !== null ? (row.record as Record<string, unknown>).assetId : undefined;
@@ -113,8 +104,7 @@ export class ObservedHistoryService implements ObservedHistoryReader {
     const selected = await this.select(symbol, range, true);
     if (!selected) return null;
     const ids = [...new Set(selected.candles.map(selectedDeliveryId).filter((id): id is string => id !== null))];
-    const deliveries = ids.length ? await this.db.collection<Document & { _id: string }>("ingestion_deliveries")
-      .find({ _id: { $in: ids } }, { projection: observedDeliveryStatusProjection, maxTimeMS: this.timeoutMs }).limit(32).toArray() : [];
+    const deliveries = ids.length ? await this.repository.findDeliveriesByIds(ids, { timeoutMs: this.timeoutMs }) : [];
     return observedCollectionStatusResponse(selected.history, selected.candles, deliveries);
   }
   /** Selects and validates stored observed asset and latest candle projections for a registered symbol and date range. */
@@ -129,20 +119,13 @@ export class ObservedHistoryService implements ObservedHistoryReader {
       return remaining;
     };
     return withinTimeout(async () => {
-      const assetTimeout = remainingMs();
-      const asset = await this.db.collection<Document & { _id: string }>("observed_assets")
-        .findOne({ _id: assetId }, { projection: observedAssetProjection, maxTimeMS: assetTimeout, timeoutMS: assetTimeout });
+      const asset = await this.repository.findAssetById(assetId, { timeoutMs: remainingMs(), deadlineMs: deadline });
       remainingMs();
       if (!asset) return null;
-      const candleTimeout = remainingMs();
-      const cursor = this.db.collection("observed_candles_latest").find({
-        "record.assetId": assetId, "record.tradingDate": { $gte: range.from, $lte: range.to },
-        "record.source.provider": "KBS", "record.interval": "1d", "record.adjustmentBasis": profile.adjustmentBasis,
-      }, { projection: withDelivery ? { ...observedCandleProjection, deliveryId: 1 } : observedCandleProjection, maxTimeMS: candleTimeout, timeoutMS: candleTimeout, timeoutMode: "cursorLifetime", hint: "asset_daily_history" })
-        .sort({ "record.tradingDate": 1 }).limit(33);
-      let candles: Document[];
-      try { candles = await cursor.toArray(); }
-      finally { await cursor.close({ timeoutMS: Math.max(1, Math.floor(deadline - performance.now())) }); }
+      const candles = await this.repository.findCandlesInRange(
+        { assetId, adjustmentBasis: profile.adjustmentBasis, from: range.from, to: range.to },
+        { timeoutMs: remainingMs(), deadlineMs: deadline, includeDeliveryId: withDelivery, useCursorLifetime: true },
+      );
       remainingMs();
       return { history: observedHistoryResponse(symbol, range, asset, candles, this.registry), candles };
     }, this.timeoutMs);
@@ -156,42 +139,43 @@ export function createObservedHistoryRouter(
   registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY,
 ) {
   const router = Router();
+  router.use(setNoStore);
   router.get("/latest", async (request, response) => {
-    response.set("Cache-Control", "no-store");
     const symbols = parseObservedLatestQuery(request.originalUrl, registry);
     if (!symbols) { response.status(400).json({ error: "invalid_query" }); return; }
-    try {
-      if (!isReady() || !reader.latestBatch) throw new Error("not_ready");
-      response.status(200).json(await reader.latestBatch(symbols));
-    } catch { response.status(503).json({ error: "observed_latest_unavailable" }); }
+    await handleReadyRead(response, {
+      isReady: () => isReady() && Boolean(reader.latestBatch),
+      read: () => reader.latestBatch!(symbols),
+      unavailableError: "observed_latest_unavailable",
+    });
   });
   router.get("/:symbol/latest-window", async (request, response) => {
-    response.set("Cache-Control", "no-store");
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(request.params.symbol)) { response.status(400).json({ error: "invalid_symbol" }); return; }
     if (new URL(request.originalUrl, "http://localhost").searchParams.size) { response.status(400).json({ error: "invalid_query" }); return; }
     const normalized = request.params.symbol.toUpperCase();
     if (!registry.profile(normalized)) { response.status(404).json({ error: "asset_not_found" }); return; }
-    try {
-      if (!isReady()) throw new Error("not_ready");
-      const result = await reader.latestWindow?.(normalized);
-      if (!result) { response.status(404).json({ error: "asset_not_found" }); return; }
-      response.status(200).json(result);
-    } catch { response.status(503).json({ error: "observed_latest_window_unavailable" }); }
+    await handleReadyRead(response, {
+      isReady,
+      read: async () => reader.latestWindow ? reader.latestWindow(normalized) : null,
+      notFoundError: "asset_not_found",
+      unavailableError: "observed_latest_window_unavailable",
+    });
   });
   for (const endpoint of ["history", "collection-status"] as const) router.get(`/:symbol/${endpoint}`, async (request, response) => {
-    response.set("Cache-Control", "no-store");
     const symbol = request.params.symbol;
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$/.test(symbol)) { response.status(400).json({ error: "invalid_symbol" }); return; }
     const range = parseObservedHistoryQuery(request.originalUrl);
     if (!range) { response.status(400).json({ error: "invalid_query" }); return; }
     const normalized = symbol.toUpperCase();
     if (!registry.profile(normalized)) { response.status(404).json({ error: "asset_not_found" }); return; }
-    try {
-      if (!isReady()) throw new Error("not_ready");
-      const history = endpoint === "history" ? await reader.read(normalized, range) : await reader.collectionStatus?.(normalized, range);
-      if (!history) { response.status(404).json({ error: "asset_not_found" }); return; }
-      response.status(200).json(history);
-    } catch { response.status(503).json({ error: endpoint === "history" ? "observed_history_unavailable" : "observed_collection_status_unavailable" }); }
+    await handleReadyRead(response, {
+      isReady,
+      read: async () => endpoint === "history"
+        ? reader.read(normalized, range)
+        : reader.collectionStatus ? reader.collectionStatus(normalized, range) : null,
+      notFoundError: "asset_not_found",
+      unavailableError: endpoint === "history" ? "observed_history_unavailable" : "observed_collection_status_unavailable",
+    });
   });
   const malformedPath: ErrorRequestHandler = (error: unknown, _request, response, next) => {
     if (!(error instanceof URIError)) { next(error); return; }

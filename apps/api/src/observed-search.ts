@@ -1,7 +1,9 @@
 import { Router } from "express";
-import type { Db, Document } from "mongodb";
-import { observedAssetProjection, validatedObservedAsset } from "./observed-history-contract.js";
+import type { Db } from "mongodb";
+import { validatedObservedAsset } from "./observed-history-contract.js";
 import type { Dataset, ObservedAsset } from "./ingestion-contract.js";
+import { isObservedMarketRepository, MongoObservedMarketRepository, type ObservedMarketRepository } from "./modules/market/observed-repository.js";
+import { handleReadyRead, setNoStore } from "./platform/http/no-store-handler.js";
 import { OBSERVED_STOCK_REFERENCE_CATALOG, type StockReferenceEntry } from "./stock-reference-catalog.js";
 import { normalizeSearchText, parseSearchQuery } from "./stock-search.js";
 import { withinTimeout } from "./platform/health/dependency-probes.js";
@@ -43,14 +45,16 @@ function buildCatalogEntries(registry: SymbolRegistry, catalog: readonly StockRe
 }
 
 export class ObservedSearchService implements ObservedSearchReader {
+  private readonly repository: ObservedMarketRepository;
   private readonly entries: ReturnType<typeof buildCatalogEntries>;
   private readonly coverage: string[];
   constructor(
-    private readonly db: Db,
+    source: Db | ObservedMarketRepository,
     private readonly timeoutMs = 1000,
     private readonly registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY,
     private readonly catalog: readonly StockReferenceEntry[] = OBSERVED_STOCK_REFERENCE_CATALOG,
   ) {
+    this.repository = isObservedMarketRepository(source) ? source : new MongoObservedMarketRepository(source);
     this.entries = buildCatalogEntries(this.registry, this.catalog);
     this.coverage = this.entries.map(item => item.profile.symbol);
   }
@@ -58,8 +62,7 @@ export class ObservedSearchService implements ObservedSearchReader {
   async search(query: string): Promise<ObservedSearchResponse> {
     const ids = this.entries.map(item => item.profile.assetId);
     const byAssetId = new Map(this.entries.map(item => [item.profile.assetId, item.profile]));
-    const documents = await withinTimeout(() => this.db.collection<Document & { _id: string }>("observed_assets")
-      .find({ _id: { $in: ids } }, { projection: { ...observedAssetProjection, _id: 1 }, maxTimeMS: this.timeoutMs, singleBatch: true }).limit(ids.length).toArray(), this.timeoutMs);
+    const documents = await withinTimeout(() => this.repository.findAssetsByIds(ids, { timeoutMs: this.timeoutMs }), this.timeoutMs);
     const byId = new Map<string, NonNullable<ReturnType<typeof validatedObservedAsset>>>();
     for (const document of documents) {
       const profile = typeof document._id === "string" ? byAssetId.get(document._id) : undefined;
@@ -103,14 +106,15 @@ export class ObservedSearchService implements ObservedSearchReader {
 /** Creates the Express router for the stored observed asset catalog search endpoint. */
 export function createObservedSearchRouter(reader: ObservedSearchReader, isReady: () => boolean = () => true) {
   const router = Router();
+  router.use(setNoStore);
   router.get("/search", async (request, response) => {
-    response.set("Cache-Control", "no-store");
     const parsed = parseSearchQuery(request.originalUrl);
     if (!parsed) { response.status(400).json({ error: "invalid_query" }); return; }
-    try {
-      if (!isReady()) throw new Error("not_ready");
-      response.status(200).json(await reader.search(parsed.query));
-    } catch { response.status(503).json({ error: "observed_asset_search_unavailable" }); }
+    await handleReadyRead(response, {
+      isReady,
+      read: () => reader.search(parsed.query),
+      unavailableError: "observed_asset_search_unavailable",
+    });
   });
   return router;
 }
