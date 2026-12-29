@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
-import { detailHref, fetchObservedLatestBatch, formatObservedVolume, observedErrorMessage, type ObservedLatestBatch } from "./observed-detail.js";
+import { useAsyncResource } from "./hooks/useAsyncResource.js";
+import { detailHref, fetchObservedLatestBatch, formatObservedVolume, observedErrorMessage } from "./observed-detail.js";
 import {
   DEFAULT_HOT_BASKET_SORT,
   hotBasketBreadth,
@@ -15,7 +16,6 @@ import {
 } from "./observed-hot-basket.js";
 import { HOT_BASKET_EQUITY_SYMBOLS } from "./symbol-registry.js";
 
-type State = { status: "loading" } | { status: "loaded"; batch: ObservedLatestBatch } | { status: "error"; message: string };
 const date = (value: string) => value.split("-").reverse().join("/");
 
 type TableColumn =
@@ -44,24 +44,17 @@ const deltaClass = (row: HotBasketRow) =>
 
 /** VN30 latest stored close snapshot, breadth summary, and top movers; loads independently of VN-Index panels. */
 export default function ObservedHotBasket() {
-  const [state, setState] = useState<State>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<HotBasketFilter>("all");
   const [sort, setSort] = useState<HotBasketSort>(DEFAULT_HOT_BASKET_SORT);
   const [moverTab, setMoverTab] = useState<HotBasketMoverTab>("gainers");
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: "loading" });
-    void fetchObservedLatestBatch(HOT_BASKET_EQUITY_SYMBOLS, controller.signal).then(batch => {
-      if (!controller.signal.aborted) setState({ status: "loaded", batch });
-    }).catch((error: unknown) => {
-      if (!controller.signal.aborted) setState({ status: "error", message: observedErrorMessage(error) });
-    });
-    return () => controller.abort();
-  }, [attempt]);
+  const { state, retry } = useAsyncResource(
+    (signal) => fetchObservedLatestBatch(HOT_BASKET_EQUITY_SYMBOLS, signal),
+    [],
+    { formatError: observedErrorMessage },
+  );
 
-  const allView = state.status === "loaded" ? hotBasketRows(state.batch, "all", sort) : null;
+  const allView = state.status === "loaded" ? hotBasketRows(state.data, "all", sort) : null;
   const visibleRows = allView ? (filter === "stored" ? allView.rows.filter(row => row.candle !== null) : allView.rows) : [];
   const breadth = allView ? hotBasketBreadth(allView.rows) : null;
   const movers = allView ? hotBasketMovers(allView.rows, 5) : null;
@@ -78,8 +71,8 @@ export default function ObservedHotBasket() {
       {allView && <span className="observation-count">Đã có dữ liệu lưu: {allView.stored}/{allView.total} mã</span>}
     </div>
     {state.status === "loading" && <p className="state-panel overview-state" role="status">Đang tải snapshot VN30 đã lưu…</p>}
-    {state.status === "error" && <div className="state-panel error-panel overview-state" role="alert"><h3>Chưa thể đọc snapshot VN30</h3><p>{state.message}</p><button className="secondary-button" type="button" onClick={() => setAttempt(value => value + 1)}>Thử lại bảng VN30</button></div>}
-    {allView && breadth && movers && (allView.stored === 0 ? <div className="state-panel overview-state" role="status"><h3>Chưa có dữ liệu VN30 đã lưu</h3><p>0/{allView.total} mã có quan sát. Độ đầy đủ chưa xác định.</p><button className="secondary-button" type="button" onClick={() => setAttempt(value => value + 1)}>Tải lại bảng VN30</button></div> : <>
+    {state.status === "error" && <div className="state-panel error-panel overview-state" role="alert"><h3>Chưa thể đọc snapshot VN30</h3><p>{state.message}</p><button className="secondary-button" type="button" onClick={retry}>Thử lại bảng VN30</button></div>}
+    {allView && breadth && movers && (allView.stored === 0 ? <div className="state-panel overview-state" role="status"><h3>Chưa có dữ liệu VN30 đã lưu</h3><p>0/{allView.total} mã có quan sát. Độ đầy đủ chưa xác định.</p><button className="secondary-button" type="button" onClick={retry}>Tải lại bảng VN30</button></div> : <>
       <div className="hot-basket-breadth" role="region" aria-label="Độ rộng rổ VN30 đã lưu">
         <div className="breadth-header">
           <h3>Độ rộng rổ VN30 đã lưu ({breadth.stored}/{breadth.total} mã)</h3>

@@ -1,4 +1,5 @@
 import { DEFAULT_MARKET_SOURCE } from "./market-source.js";
+import { fetchJson } from "./lib/http-client.js";
 
 export interface SearchResult {
   asset: {
@@ -253,28 +254,18 @@ export async function fetchSearch(
   timeoutMs = 10_000,
   source: SearchSource = "fixture",
 ): Promise<SearchResponse> {
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await request(`/api/${source === "observed" ? "observed/" : ""}assets/search?q=${encodeURIComponent(query)}`, {
-      signal: AbortSignal.any([signal, timeout.signal]),
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-    });
-    if (response.status === 400) throw new SearchError("invalid");
-    if (!response.ok) throw new SearchError("unavailable");
-    let body: unknown;
-    try { body = await response.json(); } catch { throw new SearchError("response"); }
-    if (!(source === "observed" ? isObservedSearchResponse(body) : isSearchResponse(body))) throw new SearchError("response");
-    return body as SearchResponse;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    if (timeout.signal.aborted) throw new SearchError("timeout");
-    if (error instanceof SearchError) throw error;
-    throw new SearchError("network");
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetchJson<SearchResponse, SearchError>({
+    url: `/api/${source === "observed" ? "observed/" : ""}assets/search?q=${encodeURIComponent(query)}`,
+    signal,
+    request,
+    timeoutMs,
+    mapStatusError: (status) => new SearchError(status === 400 ? "invalid" : "unavailable"),
+    parseError: () => new SearchError("response"),
+    timeoutError: () => new SearchError("timeout"),
+    networkError: () => new SearchError("network"),
+    isDomainError: (error): error is SearchError => error instanceof SearchError,
+    guard: (body) => (source === "observed" ? isObservedSearchResponse(body) : isSearchResponse(body)),
+  });
 }
 
 export function errorMessage(error: unknown): string {

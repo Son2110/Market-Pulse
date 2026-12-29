@@ -1,3 +1,4 @@
+import { fetchJson } from "./lib/http-client.js";
 import {
   OBSERVED_CANDLE_KEYS,
   OBSERVED_DATASET,
@@ -126,21 +127,18 @@ export function isObservedLatestWindow(value: unknown, symbol = "FPT", registry:
 /** Fetches and validates the latest 30-calendar-day window for a registered equity symbol. */
 export async function fetchObservedLatestWindow(signal: AbortSignal, request: typeof fetch = fetch, timeoutMs = 10_000, symbol = "FPT", registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY): Promise<ObservedLatestWindow> {
   if (!equityProfile(symbol, registry)) throw new ObservedError("invalid");
-  const timeout = new AbortController(); const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await request(`/api/observed/assets/${encodeURIComponent(symbol)}/latest-window`, { signal: AbortSignal.any([signal, timeout.signal]), cache: "no-store", headers: { Accept: "application/json" } });
-    if (response.status === 400) throw new ObservedError("invalid");
-    if (response.status === 404) throw new ObservedError("missing");
-    if (!response.ok) throw new ObservedError("unavailable");
-    let body: unknown; try { body = await response.json(); } catch { throw new ObservedError("response"); }
-    if (!isObservedLatestWindow(body, symbol, registry)) throw new ObservedError("response");
-    return body;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    if (timeout.signal.aborted) throw new ObservedError("timeout");
-    if (error instanceof ObservedError) throw error;
-    throw new ObservedError("network");
-  } finally { clearTimeout(timer); }
+  return fetchJson<ObservedLatestWindow, ObservedError>({
+    url: `/api/observed/assets/${encodeURIComponent(symbol)}/latest-window`,
+    signal,
+    request,
+    timeoutMs,
+    mapStatusError: (status) => new ObservedError(status === 400 ? "invalid" : status === 404 ? "missing" : "unavailable"),
+    parseError: () => new ObservedError("response"),
+    timeoutError: () => new ObservedError("timeout"),
+    networkError: () => new ObservedError("network"),
+    isDomainError: (error): error is ObservedError => error instanceof ObservedError,
+    guard: (body) => isObservedLatestWindow(body, symbol, registry),
+  });
 }
 function isValidObservedCandleRow(row: unknown, asset: ObservedEquityAsset): row is ObservedCandle {
   if (
@@ -241,29 +239,18 @@ export async function fetchObservedLatestBatch(
   if (symbols.length < 1 || symbols.length > 33 || new Set(symbols).size !== symbols.length || symbols.some(symbol => !equityProfile(symbol, registry))) {
     throw new ObservedError("invalid");
   }
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await request(`/api/observed/assets/latest?symbols=${encodeURIComponent(symbols.join(","))}`, {
-      signal: AbortSignal.any([signal, timeout.signal]),
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-    });
-    if (response.status === 400) throw new ObservedError("invalid");
-    if (response.status === 404) throw new ObservedError("missing");
-    if (!response.ok) throw new ObservedError("unavailable");
-    let body: unknown;
-    try { body = await response.json(); } catch { throw new ObservedError("response"); }
-    if (!isObservedLatestBatch(body, symbols, registry)) throw new ObservedError("response");
-    return body;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    if (timeout.signal.aborted) throw new ObservedError("timeout");
-    if (error instanceof ObservedError) throw error;
-    throw new ObservedError("network");
-  } finally {
-    clearTimeout(timer);
-  }
+  return fetchJson<ObservedLatestBatch, ObservedError>({
+    url: `/api/observed/assets/latest?symbols=${encodeURIComponent(symbols.join(","))}`,
+    signal,
+    request,
+    timeoutMs,
+    mapStatusError: (status) => new ObservedError(status === 400 ? "invalid" : status === 404 ? "missing" : "unavailable"),
+    parseError: () => new ObservedError("response"),
+    timeoutError: () => new ObservedError("timeout"),
+    networkError: () => new ObservedError("network"),
+    isDomainError: (error): error is ObservedError => error instanceof ObservedError,
+    guard: (body) => isObservedLatestBatch(body, symbols, registry),
+  });
 }
 
 /** Builds approximate chart geometry for any rows with a trading date and an exact decimal-string close. */
@@ -300,21 +287,18 @@ export class ObservedError extends Error { constructor(public readonly kind: Obs
 /** Fetches and validates observed daily candle history for a registered equity symbol over a bounded range. */
 export async function fetchObservedHistory(symbol: string, range: ObservedRange, signal: AbortSignal, request: typeof fetch = fetch, timeoutMs = 10_000, registry: SymbolRegistry = DEFAULT_SYMBOL_REGISTRY): Promise<ObservedHistory> {
   if (!equityProfile(symbol, registry) || !validObservedRange(range)) throw new ObservedError("invalid");
-  const timeout = new AbortController(); const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await request(`/api/observed/assets/${encodeURIComponent(symbol)}/history?${new URLSearchParams({ ...range })}`, { signal: AbortSignal.any([signal, timeout.signal]), cache: "no-store", headers: { Accept: "application/json" } });
-    if (response.status === 400) throw new ObservedError("invalid");
-    if (response.status === 404) throw new ObservedError("missing");
-    if (!response.ok) throw new ObservedError("unavailable");
-    let body: unknown; try { body = await response.json(); } catch { throw new ObservedError("response"); }
-    if (!isObservedHistory(body, range, symbol, registry)) throw new ObservedError("response");
-    return body;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    if (timeout.signal.aborted) throw new ObservedError("timeout");
-    if (error instanceof ObservedError) throw error;
-    throw new ObservedError("network");
-  } finally { clearTimeout(timer); }
+  return fetchJson<ObservedHistory, ObservedError>({
+    url: `/api/observed/assets/${encodeURIComponent(symbol)}/history?${new URLSearchParams({ ...range })}`,
+    signal,
+    request,
+    timeoutMs,
+    mapStatusError: (status) => new ObservedError(status === 400 ? "invalid" : status === 404 ? "missing" : "unavailable"),
+    parseError: () => new ObservedError("response"),
+    timeoutError: () => new ObservedError("timeout"),
+    networkError: () => new ObservedError("network"),
+    isDomainError: (error): error is ObservedError => error instanceof ObservedError,
+    guard: (body) => isObservedHistory(body, range, symbol, registry),
+  });
 }
 export function observedErrorMessage(error: unknown): string {
   switch (error instanceof ObservedError ? error.kind : "network") {

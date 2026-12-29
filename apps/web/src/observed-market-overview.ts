@@ -1,3 +1,4 @@
+import { fetchJson } from "./lib/http-client.js";
 import {
   OBSERVED_DATASET,
   OBSERVED_INDEX_CANDLE_KEYS,
@@ -57,23 +58,19 @@ export function isObservedIndexLatestWindow(value: unknown): value is ObservedIn
   return matchesExactFields(meta.range, { from, to: meta.latestTradingDate });
 }
 export async function fetchObservedIndexLatestWindow(signal: AbortSignal, request: typeof fetch = fetch, timeoutMs = 10_000): Promise<ObservedIndexLatestWindow> {
-  signal.throwIfAborted();
-  const timeout = new AbortController(); const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await request("/api/observed/assets/VNINDEX/latest-window", { signal: AbortSignal.any([signal, timeout.signal]), cache: "no-store", headers: { Accept: "application/json" } });
-    if (response.status === 400) throw new ObservedIndexError("invalid");
-    if (response.status === 404) throw new ObservedIndexError("missing");
-    if (!response.ok) throw new ObservedIndexError("unavailable");
-    let body: unknown; try { body = await response.json(); } catch { throw new ObservedIndexError("response"); }
-    signal.throwIfAborted(); timeout.signal.throwIfAborted();
-    if (!isObservedIndexLatestWindow(body)) throw new ObservedIndexError("response");
-    return body;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    if (timeout.signal.aborted) throw new ObservedIndexError("timeout");
-    if (error instanceof ObservedIndexError) throw error;
-    throw new ObservedIndexError("network");
-  } finally { clearTimeout(timer); }
+  return fetchJson<ObservedIndexLatestWindow, ObservedIndexError>({
+    url: "/api/observed/assets/VNINDEX/latest-window",
+    signal,
+    request,
+    timeoutMs,
+    precheckAbort: true,
+    mapStatusError: (status) => new ObservedIndexError(status === 400 ? "invalid" : status === 404 ? "missing" : "unavailable"),
+    parseError: () => new ObservedIndexError("response"),
+    timeoutError: () => new ObservedIndexError("timeout"),
+    networkError: () => new ObservedIndexError("network"),
+    isDomainError: (error): error is ObservedIndexError => error instanceof ObservedIndexError,
+    guard: isObservedIndexLatestWindow,
+  });
 }
 export function isObservedIndexHistory(value: unknown, range: ObservedRange): value is ObservedIndexHistory {
   if (!validObservedRange(range) || !hasExactKeys(value, ["data", "meta"]) || !hasExactKeys(value.data, ["dataset", "asset", "candles"]) || !matchesExactFields(value.data.asset, asset) || !matchesExactFields(value.data.dataset, OBSERVED_DATASET as unknown as Record<string, unknown>)
@@ -98,23 +95,19 @@ export type ObservedIndexErrorKind = "invalid" | "missing" | "unavailable" | "ti
 export class ObservedIndexError extends Error { constructor(public readonly kind: ObservedIndexErrorKind) { super(kind); } }
 export async function fetchObservedIndexHistory( range: ObservedRange, signal: AbortSignal, request: typeof fetch = fetch, timeoutMs = 10_000): Promise<ObservedIndexHistory> {
   if (!validObservedRange(range)) throw new ObservedIndexError("invalid");
-  signal.throwIfAborted();
-  const timeout = new AbortController(); const timer = setTimeout(() => timeout.abort(), timeoutMs);
-  try {
-    const response = await request(`/api/observed/assets/VNINDEX/history?${new URLSearchParams({ ...range })}`, { signal: AbortSignal.any([signal, timeout.signal]), cache: "no-store", headers: { Accept: "application/json" } });
-    if (response.status === 400) throw new ObservedIndexError("invalid");
-    if (response.status === 404) throw new ObservedIndexError("missing");
-    if (!response.ok) throw new ObservedIndexError("unavailable");
-    let body: unknown; try { body = await response.json(); } catch { throw new ObservedIndexError("response"); }
-    signal.throwIfAborted(); timeout.signal.throwIfAborted();
-    if (!isObservedIndexHistory(body, range)) throw new ObservedIndexError("response");
-    return body;
-  } catch (error) {
-    if (signal.aborted) throw error;
-    if (timeout.signal.aborted) throw new ObservedIndexError("timeout");
-    if (error instanceof ObservedIndexError) throw error;
-    throw new ObservedIndexError("network");
-  } finally { clearTimeout(timer); }
+  return fetchJson<ObservedIndexHistory, ObservedIndexError>({
+    url: `/api/observed/assets/VNINDEX/history?${new URLSearchParams({ ...range })}`,
+    signal,
+    request,
+    timeoutMs,
+    precheckAbort: true,
+    mapStatusError: (status) => new ObservedIndexError(status === 400 ? "invalid" : status === 404 ? "missing" : "unavailable"),
+    parseError: () => new ObservedIndexError("response"),
+    timeoutError: () => new ObservedIndexError("timeout"),
+    networkError: () => new ObservedIndexError("network"),
+    isDomainError: (error): error is ObservedIndexError => error instanceof ObservedIndexError,
+    guard: (body) => isObservedIndexHistory(body, range),
+  });
 }
 export function observedIndexErrorMessage(error: unknown): string {
   switch (error instanceof ObservedIndexError ? error.kind : "network") {
